@@ -1,2 +1,319 @@
-# suprsonic-py
-Official Suprsonic Python SDK: Video Download API, YouTube/TikTok transcripts, Google SERP/Maps, web scraping, email verification, enrichment, TTS, and 15 AI agent framework adapters on one API key.
+# suprsonic
+
+Python SDK for [Suprsonic](https://suprsonic.ai). One API key for Google SERP, Google Maps places and reviews, web scraping, email finding and verification, company enrichment, tech-stack/WHOIS intelligence, screenshots, transcription, and 20+ agent capabilities.
+
+Start with 25 free credits (no card required). For production volume, non-expiring prepaid dollar balances ($25 / $100 / $250 / $500 / $1,000 / $2,500) and volume credit packs ($250 +15%, $1,000 +20%, $2,500 +25%) include automatic Stripe invoice PDFs and bill at flat per-1,000 rates: **$2 / 1,000 video details and captions** (YouTube & TikTok, 0 when a video has none), **$3 / 1,000 Google SERP**, **$6 / 1,000 Google Maps pages**, **$1 to $5 / 1,000 web scrapes**, **$6 / 1,000 email verifications**, **$10 / 1,000 company enrichments**, and **$2 / 1,000 tech stack lookups**. Failed calls cost nothing. Try YouTube or TikTok captions in your browser without an account at [suprsonic.ai/youtube-transcript](https://suprsonic.ai/youtube-transcript?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk) or [suprsonic.ai/tiktok-transcript](https://suprsonic.ai/tiktok-transcript?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk).
+
+Buy once, no subscription (each link opens Stripe checkout with automatic invoice PDF after you sign in): [$9 Starter Pack (500 credits)](https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$25 Builder Pack (2,000 credits)](https://suprsonic.ai/get-api-key?buy_pack=builder_2000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$99 Pro Pack (9,000 credits, +10% bonus)](https://suprsonic.ai/get-api-key?buy_pack=pro_99&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$250 Growth Pack (23,000 credits, +15% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_250&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$1,000 Scale Pack (96,000 credits, +20% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_1000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), or a [$25-$500 prepaid dollar balance](https://suprsonic.ai/get-api-key?buy_pack=balance_25&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk) at the per-1,000 rates above. Get a key with 25 free credits at [suprsonic.ai/get-api-key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk).
+
+## Drop-in base URLs (1-line base URL swap)
+
+Client code written for SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce's /v2/validate, People Data Labs or BuiltWith requests can point its base URL at Suprsonic. Suprsonic answers with that API's field names, some fields stay empty, and each guide at [suprsonic.ai/switch](https://suprsonic.ai/switch) lists what differs. The base URLs are in `SUPRSONIC_DROP_IN_URLS`. Suprsonic is not affiliated with or endorsed by SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce, People Data Labs or BuiltWith; their names are trademarks of their owners, used here only to say which requests Suprsonic accepts.
+
+```python
+from suprsonic import SUPRSONIC_DROP_IN_URLS
+
+# Every drop-in base URL:
+# serpapi, tavily, exa, apify, firecrawl, hunter, email_validation, pdl, builtwith
+print(SUPRSONIC_DROP_IN_URLS["tavily"])   # https://suprsonic.ai/v1/tavily
+print(SUPRSONIC_DROP_IN_URLS["exa"])      # https://suprsonic.ai/v1/exa
+print(SUPRSONIC_DROP_IN_URLS["apify"])    # https://suprsonic.ai/v1/apify
+```
+
+## Install
+
+```bash
+pip install suprsonic
+```
+
+## Usage
+
+```python
+from suprsonic import Suprsonic
+
+client = Suprsonic()  # reads SUPRSONIC_API_KEY from env (or pass "omk_your_key")
+
+# Verify key and read live credits + USD balance (0 credits)
+acct = client.account()
+
+# Google SERP (Web, News, Scholar, Shopping)
+serp = client.search("stripe pricing", mode="serp", vertical="web")
+serp.raise_for_status()
+
+# Google Maps places (20 places/page with address, phone, website, rating, place_id)
+places = client.google_maps("coffee shops in Austin, TX")
+
+# Reverse-engineer a TikTok, Instagram Reels, or YouTube video ad into hook, script, pacing, and scenes
+# (Or run bulk teardowns without code at https://suprsonic.ai/ad-breakdown)
+teardown = client.ad_breakdown(
+    url="https://www.youtube.com/watch?v=owGykVbfgUE",
+    frames=24,
+    context="DTC brand comparing 3-second opening hooks",
+)
+
+# Google Maps reviews by place_id or data_id
+reviews = client.google_maps_reviews("ChIJN1t_tDeuEmsRUsoyG83frY4", sort_by="newest")
+
+# Read a YouTube video's or TikTok's captions (1 credit, 0 when none; $2 / 1,000 from a balance)
+caps = client.video_info(
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    captions="original",
+    caption_times=True,
+)
+# Or list the videos of a YouTube channel, playlist, or TikTok account
+videos = client.video_info("https://www.tiktok.com/@nasa", max_videos=50)
+
+# Watch a video from its link (time-stamped frames + transcript)
+watched = client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", end_seconds=60)
+
+# Download a public video or extract MP3 audio (with automatic long-video polling)
+dl = client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", quality="720", format="mp4", wait=True)
+
+# Or only some seconds of it. More parts of the same video that day are not charged again
+clip = client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", start_seconds=4, end_seconds=9, wait=True)
+
+# Or have the file's link sent to your own server when it is ready, signed, with nothing to wait for
+# (https://suprsonic.ai/apis/video-download#webhook)
+job = client.video_download("https://www.youtube.com/watch?v=q0ocsiac9GA", webhook_url="https://api.yourapp.com/hooks/video")
+
+# Transcribe YouTube/audio or generate SRT/VTT subtitles
+subtitles = client.generate_subtitles("https://static.deepgram.com/examples/Bueller-Life-moves-pretty-fast.wav", format="srt")
+
+# Find or verify a professional email
+email = client.emails.find(first_name="Ada", last_name="Lovelace", domain="example.com")
+check = client.verify_email("dev@example.com")
+
+# Scrape any webpage to clean LLM-ready Markdown (fast, standard JS, or thorough anti-bot)
+page = client.scrape("https://stripe.com/pricing", mode="standard")
+
+# Website tech stack, WHOIS & DNS
+intel = client.site_intel("stripe.com", mode="tech-stack")
+
+# Any capability via .run()
+shot = client.run("screenshot", url="https://stripe.com", full_page=True)
+```
+
+## Keyless Pay-Per-Call (x402 & Stripe MPP)
+
+Autonomous agents can call 26 Suprsonic endpoints ($0.01 to $0.09/call, including `/api/pay/search`, `/api/pay/scrape`, `/api/pay/google-maps`, `/api/pay/video-download`, `/api/pay/subtitle`, `/api/pay/stt`, and `/api/pay/transcribe`) with zero API key or signup via [suprsonic.ai/pay-per-call](https://suprsonic.ai/pay-per-call) (`https://suprsonic.ai/openapi.json` and `https://suprsonic.ai/.well-known/x402`).
+
+## Response Format
+
+Every method returns a unified response object:
+
+```json
+{
+  "success": true,
+  "data": {
+    "results": [
+      { "title": "OpenAI raises $6.6B", "url": "https://...", "snippet": "..." }
+    ]
+  },
+  "error": null,
+  "metadata": {
+    "provider_used": "serperdev",
+    "providers_tried": ["serperdev"],
+    "response_time_ms": 1200,
+    "request_id": "req_abc123"
+  },
+  "credits_used": 1
+}
+```
+
+On failure, `success` is `false` and `error` contains the details (see below).
+
+## Error Handling
+
+```python
+from suprsonic import Suprsonic, SuprsonicError
+
+client = Suprsonic("omk_your_key")
+
+try:
+    result = client.search("latest AI funding rounds")
+    if not result.success:
+        # API returned an error response
+        print(result.error["detail"])
+        if result.error["is_retriable"]:
+            # Safe to retry after the suggested delay
+            time.sleep(result.error["retry_after_seconds"])
+except SuprsonicError as e:
+    print(e.status, e.detail)
+```
+
+Error object structure:
+
+```json
+{
+  "type": "billing_error",
+  "title": "Insufficient credits",
+  "status": 402,
+  "detail": "Your account has 0 credits remaining. Add credits at https://suprsonic.ai/app/api.",
+  "is_retriable": false,
+  "retry_after_seconds": null,
+  "error_category": "billing"
+}
+```
+
+Error categories: `transient` (retry safe), `permanent` (bad request), `authentication` (invalid key), `billing` (out of credits).
+
+## Agent Framework Wrappers (15 Frameworks, 15 Tools, 1 Key)
+
+Every framework helper exposes all 15 Suprsonic tools (Google Web/Maps search, scraping, cited research, company enrichment, work email find & verify, site tech-stack intel, screenshots, video download MP4/MP3/M4A, video watch, video info/captions/channel listing, audio/video/YouTube transcription, SRT/VTT subtitles, TTS, and AI images):
+
+- **LangChain / LangGraph:** `as_langchain_tools()`, `as_langgraph_tool_node()` (`pip install 'suprsonic[langgraph]'`)
+- **CrewAI:** `as_crewai_tools()` (`pip install 'suprsonic[crewai]'`)
+- **LlamaIndex:** `as_llamaindex_tools()`, `load_llamaindex_documents(urls)` (`pip install 'suprsonic[llamaindex]'`)
+- **Microsoft AutoGen / AG2:** `as_autogen_tools()` (`pip install 'suprsonic[autogen]'`)
+- **OpenAI Agents SDK:** `as_openai_tools()` (`pip install 'suprsonic[openai-agents]'`)
+- **PydanticAI:** `as_pydantic_ai_tools()`, `register_pydantic_ai_tools(agent)` (`pip install 'suprsonic[pydantic-ai]'`)
+- **Hugging Face smolagents:** `as_smolagents_tools()` (`pip install 'suprsonic[smolagents]'`)
+- **Agno:** `as_agno_tools()`, a Toolkit: `Agent(tools=[as_agno_tools()])` (`pip install 'suprsonic[agno]'`)
+- **Google ADK:** `as_google_adk_tools()` (`pip install 'suprsonic[google-adk]'`)
+- **AWS Strands Agents:** `as_strands_tools()` (`pip install 'suprsonic[strands]'`)
+- **Microsoft Agent Framework:** `as_agent_framework_tools()` (`pip install 'suprsonic[agent-framework]'`)
+- **Semantic Kernel:** `as_semantic_kernel_plugin()`, a plugin: `kernel.add_plugin(as_semantic_kernel_plugin())` (`pip install 'suprsonic[semantic-kernel]'`)
+- **DSPy:** `as_dspy_tools()`, for `dspy.ReAct(signature, tools=as_dspy_tools())` (`pip install 'suprsonic[dspy]'`)
+- **IBM BeeAI Framework:** `as_beeai_tools()` (`pip install 'suprsonic[beeai]'`)
+
+### LangChain & LangGraph
+
+```python
+from suprsonic.integrations import as_langchain_tools
+
+tools = as_langchain_tools(api_key="omk_your_key")
+# Pass directly to create_react_agent / AgentExecutor / bind_tools(tools)
+```
+
+### CrewAI
+
+```python
+from crewai import Agent
+from suprsonic.integrations import as_crewai_tools
+
+researcher = Agent(
+    role="Web Researcher",
+    goal="Find verified company and market data",
+    backstory="Uses Suprsonic search, scraping, and enrichment tools.",
+    tools=as_crewai_tools(api_key="omk_your_key"),
+)
+```
+
+### OpenAI Agents SDK
+
+```python
+from agents import Agent
+from suprsonic.integrations import as_openai_tools
+
+agent = Agent(
+    name="Suprsonic Analyst",
+    instructions="Use Suprsonic tools to search the web, scrape pages, and enrich companies.",
+    tools=as_openai_tools(api_key="omk_your_key"),
+)
+```
+
+### Microsoft Agent Framework
+
+```python
+from agent_framework import Agent
+from agent_framework.openai import OpenAIChatClient
+from suprsonic.integrations import as_agent_framework_tools
+
+agent = Agent(
+    client=OpenAIChatClient(),  # reads OPENAI_API_KEY and OPENAI_MODEL
+    instructions="Use Suprsonic tools to search the web, scrape pages, and enrich companies.",
+    tools=as_agent_framework_tools(api_key="omk_your_key"),
+)
+```
+
+### Semantic Kernel
+
+```python
+from semantic_kernel import Kernel
+from suprsonic.integrations import as_semantic_kernel_plugin
+
+kernel = Kernel()
+kernel.add_plugin(as_semantic_kernel_plugin(api_key="omk_your_key"))  # functions suprsonic-search, suprsonic-scrape, ...
+```
+
+### DSPy
+
+```python
+import dspy
+from suprsonic.integrations import as_dspy_tools
+
+agent = dspy.ReAct("question -> answer", tools=as_dspy_tools(api_key="omk_your_key"))
+```
+
+### Legacy manual LangChain wrapper
+
+```python
+from langchain.tools import StructuredTool
+from suprsonic import Suprsonic
+
+client = Suprsonic("omk_your_key")
+
+search_tool = StructuredTool.from_function(
+    func=lambda query: client.search(query).data,
+    name="web_search",
+    description="Search the web for current information",
+)
+
+# Use in any LangChain agent
+agent = initialize_agent(tools=[search_tool], llm=llm)
+```
+
+### CrewAI
+
+```python
+from crewai import Agent, Task, Crew
+from crewai.tools import tool
+from suprsonic import Suprsonic
+
+client = Suprsonic("omk_your_key")
+
+@tool("Web Search")
+def search(query: str) -> dict:
+    """Search the web for current information."""
+    return client.search(query).data
+
+researcher = Agent(
+    role="Research Analyst",
+    goal="Find accurate, current information",
+    tools=[search],
+)
+```
+
+### OpenAI Function Calling
+
+Use the `/v1/tools` endpoint to get Suprsonic capabilities as OpenAI-compatible function definitions:
+
+```python
+import requests, openai
+
+tools = requests.get(
+    "https://suprsonic.ai/v1/tools",
+    headers={"Authorization": "Bearer omk_your_key"},
+).json()
+
+response = openai.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Search for recent SpaceX launches"}],
+    tools=tools,
+)
+```
+
+## All Capabilities
+
+search, scrape, profiles, emails, images, tts, stt, sms, documents, companies, email-verify, transcribe, invoice-parse, subtitle, file-convert, bg-remove, screenshot
+
+Full API reference with all parameters and example responses: [suprsonic.ai/apis](https://suprsonic.ai/apis)
+
+Get your API key at [suprsonic.ai](https://suprsonic.ai).
+
+## Try Live (Zero Login), Focused MCP Servers & Pricing
+
+- **Zero-login browser playground:** [suprsonic.ai/playground](https://suprsonic.ai/playground?utm_source=pypi&utm_medium=suprsonic)
+- **Hosted Streamable HTTP MCP (all 29 tools):** `https://suprsonic.ai/v1/mcp` or focused servers `/v1/mcp/web`, `/v1/mcp/enrich`, `/v1/mcp/voice`, `/v1/mcp/video`, plus keyless x402 `/api/pay/mcp`
+- **9-Framework Starter Cookbook (Vercel AI SDK, OpenAI Agents SDK, Google ADK, CrewAI, LangChain, PydanticAI, n8n):** [github.com/founden-bot/suprsonic-mcp-cookbook](https://github.com/founden-bot/suprsonic-mcp-cookbook)
+- **Pricing ($0 on failed calls):** 25 free credits (no card) at [suprsonic.ai/get-api-key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=suprsonic), non-expiring packs from [$9 Starter Pack (500 credits)](https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=suprsonic), Pro $29/mo (7-day / 300-credit free trial) at [suprsonic.ai/plans](https://suprsonic.ai/plans), or [$290 Pro Annual Pass (24,000 credits)](https://suprsonic.ai/get-api-key?buy_pack=annual_pro_290&utm_source=pypi&utm_medium=suprsonic).
