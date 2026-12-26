@@ -13,6 +13,7 @@ import httpx
 # Auto-generated convenience methods from unified-apis.json
 from suprsonic._generated import GeneratedSyncMethods, GeneratedAsyncMethods
 from suprsonic._version import __version__
+from suprsonic.login import saved_key
 
 
 class SuprsonicError(Exception):
@@ -35,11 +36,12 @@ class SuprsonicError(Exception):
 
 
 def _resolve_api_key(api_key: str | None) -> str:
-    resolved = (api_key or os.environ.get("SUPRSONIC_API_KEY") or "").strip()
+    resolved = (api_key or os.environ.get("SUPRSONIC_API_KEY") or "").strip() or saved_key()
     if not resolved:
         raise ValueError(
-            "Suprsonic API key is required. Pass api_key='omk_...' or set the SUPRSONIC_API_KEY "
-            "environment variable. Get a key with 25 free credits at https://suprsonic.ai/get-api-key"
+            "Suprsonic API key is required. Run `suprsonic login` in a terminal (it shows a link and saves the key on this "
+            "machine), pass api_key='omk_...' or set SUPRSONIC_API_KEY. 25 free credits, no card: "
+            "https://suprsonic.ai/get-api-key?utm_source=python-sdk&utm_medium=error"
         )
     return resolved
 

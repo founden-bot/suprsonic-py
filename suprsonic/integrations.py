@@ -10,7 +10,6 @@ happen lazily when the corresponding helper is called.
 from __future__ import annotations
 
 import json
-import os
 from typing import Any, Callable
 
 from suprsonic._version import __version__
@@ -36,19 +35,13 @@ def _resolve_client(
     base_url: str = "https://suprsonic.ai",
     client_name: str | None = None,
 ) -> Suprsonic:
-    """The client every tool calls through: the one passed in, else a new one on the key given or SUPRSONIC_API_KEY.
+    """The client every tool calls through: the one passed in, else a new one, which finds its key by itself.
 
     A new client names the framework it serves in its User-Agent (`client_name`, such as `suprsonic-llamaindex/0.3.9`),
     so the calls a framework's builders make are told apart from plain SDK calls."""
     if client is not None:
         return client
-    key = (api_key or os.environ.get("SUPRSONIC_API_KEY") or "").strip()
-    if not key:
-        raise ValueError(
-            "Pass api_key='omk_...' or set SUPRSONIC_API_KEY (get a key with 25 free credits at "
-            "https://suprsonic.ai/get-api-key)."
-        )
-    return Suprsonic(api_key=key, base_url=base_url, client_name=client_name)
+    return Suprsonic(api_key=api_key, base_url=base_url, client_name=client_name)
 
 
 def _framework_agent(framework: str) -> str:

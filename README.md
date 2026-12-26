@@ -24,14 +24,21 @@ print(SUPRSONIC_DROP_IN_URLS["apify"])    # https://suprsonic.ai/v1/apify
 
 ```bash
 pip install suprsonic
+suprsonic login
 ```
+
+`suprsonic login` shows one link. Open it on any device, sign in or make an account (25 free credits, no card) and allow it: the key
+is then saved on this machine, and the SDK, the [yt-dlp plugin](https://pypi.org/project/yt-dlp-suprsonic/) and our other tools find
+it there. It works over SSH, in a container, and for a coding agent, which shows you the link. Nothing installed yet?
+`uvx suprsonic login` does the same. You can also [make a key by hand](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk)
+and set `SUPRSONIC_API_KEY`, which goes before the saved one.
 
 ## Usage
 
 ```python
 from suprsonic import Suprsonic
 
-client = Suprsonic()  # reads SUPRSONIC_API_KEY from env (or pass "omk_your_key")
+client = Suprsonic()  # the key of `suprsonic login`, SUPRSONIC_API_KEY, or pass "omk_your_key"
 
 # Verify key and read live credits + USD balance (0 credits)
 acct = client.account()

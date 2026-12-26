@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "suprsonic"
-version = "0.3.20.post1"
+version = "0.3.21"
 description = "Suprsonic Python SDK: Video Download API, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
 readme = "README.md"
 license = {text = "MIT"}
@@ -61,6 +61,9 @@ agent-framework = ["agent-framework-core>=1.0"]
 semantic-kernel = ["semantic-kernel>=1.0"]
 dspy = ["dspy>=3.0"]
 beeai = ["beeai-framework>=0.1.80"]
+
+[project.scripts]
+suprsonic = "suprsonic.login:main"
 
 [project.urls]
 Homepage = "https://suprsonic.ai"
