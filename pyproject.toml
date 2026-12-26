@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "suprsonic"
+version = "0.3.20.post1"
+description = "Suprsonic Python SDK: Video Download API, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = ["httpx>=0.27"]
+keywords = [
+    "suprsonic",
+    "ai-agent",
+    "unified-api",
+    "mcp",
+    "serp-api",
+    "web-search",
+    "markdown-scraper",
+    "langchain",
+    "langgraph",
+    "crewai",
+    "llamaindex",
+    "autogen",
+    "openai-agents",
+    "pydantic-ai",
+    "smolagents",
+    "agno",
+    "google-adk",
+    "strands-agents",
+    "agent-framework",
+    "semantic-kernel",
+    "dspy",
+    "beeai",
+    "web-scraping",
+    "email-verification",
+    "video-download-api",
+    "video-ad-breakdown",
+    "ad-teardown-api",
+    "youtube-transcript-api",
+    "tiktok-transcript-api",
+    "subtitle-api",
+    "x402",
+    "stripe-mpp",
+]
+
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.2"]
+langgraph = ["langchain-core>=0.2", "langgraph>=0.2"]
+crewai = ["crewai>=0.80"]
+llamaindex = ["llama-index-core>=0.11"]
+autogen = ["autogen-core>=0.4"]
+openai-agents = ["openai-agents>=0.0.10"]
+pydantic-ai = ["pydantic-ai>=0.1"]
+smolagents = ["smolagents>=1.0"]
+agno = ["agno>=1.0"]
+google-adk = ["google-adk>=1.0"]
+strands = ["strands-agents>=1.0"]
+agent-framework = ["agent-framework-core>=1.0"]
+semantic-kernel = ["semantic-kernel>=1.0"]
+dspy = ["dspy>=3.0"]
+beeai = ["beeai-framework>=0.1.80"]
+
+[project.urls]
+Homepage = "https://suprsonic.ai"
+Documentation = "https://suprsonic.ai/apis"
+Pricing = "https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=python_sdk"
+Repository = "https://github.com/founden-bot/suprsonic-py"
+Playground = "https://suprsonic.ai/playground"
