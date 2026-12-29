@@ -46,9 +46,9 @@ class GeneratedSyncMethods:
         """Convert text to speech audio."""
         return self.run("tts", **_given(text=text, voice_model=voice_model, provider=provider, encoding=encoding, sample_rate=sample_rate), **kwargs)  # type: ignore[attr-defined]
 
-    def stt(self, audio_url: str | None = None, audio_base64: str | None = None, language: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    def stt(self, audio_url: str | None = None, audio_base64: str | None = None, language: str | None = None, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Transcribe audio, or a video from its link, to text with a time for every word."""
-        return self.run("stt", **_given(audio_url=audio_url, audio_base64=audio_base64, language=language), **kwargs)  # type: ignore[attr-defined]
+        return self.run("stt", **_given(audio_url=audio_url, audio_base64=audio_base64, language=language, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     def generate_sound(self, prompt: str, duration_seconds: float | None = None, prompt_influence: float = 0.3, output_format: str = "mp3_44100_128", **kwargs: Any) -> SuprsonicResult:
         """Generate sound effects and short music tracks from text prompts (NOT speech: use tts for spoken voice)."""
@@ -74,17 +74,17 @@ class GeneratedSyncMethods:
         """Check whether a phone number is valid and in service, its line type and carrier."""
         return self.run("phone-verify", **_given(number=number, country=country), **kwargs)  # type: ignore[attr-defined]
 
-    def transcribe(self, audio_url: str, language: str | None = None, speaker_labels: bool = True, by_speaker: bool = False, **kwargs: Any) -> SuprsonicResult:
+    def transcribe(self, audio_url: str, language: str | None = None, speaker_labels: bool = True, by_speaker: bool = False, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Transcribe audio, a video file or a video from its link, with speaker diarization and timestamps."""
-        return self.run("transcribe", **_given(audio_url=audio_url, language=language, speaker_labels=speaker_labels, by_speaker=by_speaker), **kwargs)  # type: ignore[attr-defined]
+        return self.run("transcribe", **_given(audio_url=audio_url, language=language, speaker_labels=speaker_labels, by_speaker=by_speaker, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     def parse_invoice(self, document_url: str, **kwargs: Any) -> SuprsonicResult:
         """Extract structured data from invoices and receipts."""
         return self.run("invoice-parse", **_given(document_url=document_url), **kwargs)  # type: ignore[attr-defined]
 
-    def generate_subtitles(self, audio_url: str, language: str | None = None, format: str = "srt", **kwargs: Any) -> SuprsonicResult:
+    def generate_subtitles(self, audio_url: str, language: str | None = None, format: str = "srt", source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Generate SRT/VTT subtitles from audio, a video file or a video's link."""
-        return self.run("subtitle", **_given(audio_url=audio_url, language=language, format=format), **kwargs)  # type: ignore[attr-defined]
+        return self.run("subtitle", **_given(audio_url=audio_url, language=language, format=format, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     def convert_file(self, file_url: str, source_format: str, target_format: str = "pdf", **kwargs: Any) -> SuprsonicResult:
         """Convert documents, web pages, spreadsheets and images between formats."""
@@ -114,13 +114,13 @@ class GeneratedSyncMethods:
         """Get one video's details, formats and captions (YouTube, TikTok), or the videos of a whole channel, playlist or account."""
         return self.run("video-info", **_given(url=url, max_videos=max_videos, captions=captions, caption_times=caption_times), **kwargs)  # type: ignore[attr-defined]
 
-    def videoDownload(self, url: str | None = None, job_id: str | None = None, quality: str = "720", format: str = "mp4", start_seconds: float | None = None, end_seconds: float | None = None, webhook_url: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    def videoDownload(self, url: str | None = None, job_id: str | None = None, quality: str = "720", format: str = "mp4", start_seconds: float | None = None, end_seconds: float | None = None, webhook_url: str | None = None, background: bool = False, **kwargs: Any) -> SuprsonicResult:
         """Download video from any URL and return a temporary download link."""
-        return self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url), **kwargs)  # type: ignore[attr-defined]
+        return self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url, background=background), **kwargs)  # type: ignore[attr-defined]
 
-    def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Watch a video from its link: time-stamped pictures of what is shown and a time-stamped transcript of what is said."""
-        return self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language), **kwargs)  # type: ignore[attr-defined]
+        return self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     def adBreakdown(self, url: str, frames: int = 24, language: str | None = None, context: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Break down a TikTok, Instagram Reels, YouTube or Facebook video ad into its hook, script, transcript, pacing and scene-by-scene storyboard."""
@@ -162,9 +162,9 @@ class GeneratedAsyncMethods:
         """Convert text to speech audio."""
         return await self.run("tts", **_given(text=text, voice_model=voice_model, provider=provider, encoding=encoding, sample_rate=sample_rate), **kwargs)  # type: ignore[attr-defined]
 
-    async def stt(self, audio_url: str | None = None, audio_base64: str | None = None, language: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    async def stt(self, audio_url: str | None = None, audio_base64: str | None = None, language: str | None = None, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Transcribe audio, or a video from its link, to text with a time for every word."""
-        return await self.run("stt", **_given(audio_url=audio_url, audio_base64=audio_base64, language=language), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("stt", **_given(audio_url=audio_url, audio_base64=audio_base64, language=language, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     async def generate_sound(self, prompt: str, duration_seconds: float | None = None, prompt_influence: float = 0.3, output_format: str = "mp3_44100_128", **kwargs: Any) -> SuprsonicResult:
         """Generate sound effects and short music tracks from text prompts (NOT speech: use tts for spoken voice)."""
@@ -190,17 +190,17 @@ class GeneratedAsyncMethods:
         """Check whether a phone number is valid and in service, its line type and carrier."""
         return await self.run("phone-verify", **_given(number=number, country=country), **kwargs)  # type: ignore[attr-defined]
 
-    async def transcribe(self, audio_url: str, language: str | None = None, speaker_labels: bool = True, by_speaker: bool = False, **kwargs: Any) -> SuprsonicResult:
+    async def transcribe(self, audio_url: str, language: str | None = None, speaker_labels: bool = True, by_speaker: bool = False, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Transcribe audio, a video file or a video from its link, with speaker diarization and timestamps."""
-        return await self.run("transcribe", **_given(audio_url=audio_url, language=language, speaker_labels=speaker_labels, by_speaker=by_speaker), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("transcribe", **_given(audio_url=audio_url, language=language, speaker_labels=speaker_labels, by_speaker=by_speaker, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     async def parse_invoice(self, document_url: str, **kwargs: Any) -> SuprsonicResult:
         """Extract structured data from invoices and receipts."""
         return await self.run("invoice-parse", **_given(document_url=document_url), **kwargs)  # type: ignore[attr-defined]
 
-    async def generate_subtitles(self, audio_url: str, language: str | None = None, format: str = "srt", **kwargs: Any) -> SuprsonicResult:
+    async def generate_subtitles(self, audio_url: str, language: str | None = None, format: str = "srt", source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Generate SRT/VTT subtitles from audio, a video file or a video's link."""
-        return await self.run("subtitle", **_given(audio_url=audio_url, language=language, format=format), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("subtitle", **_given(audio_url=audio_url, language=language, format=format, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     async def convert_file(self, file_url: str, source_format: str, target_format: str = "pdf", **kwargs: Any) -> SuprsonicResult:
         """Convert documents, web pages, spreadsheets and images between formats."""
@@ -230,13 +230,13 @@ class GeneratedAsyncMethods:
         """Get one video's details, formats and captions (YouTube, TikTok), or the videos of a whole channel, playlist or account."""
         return await self.run("video-info", **_given(url=url, max_videos=max_videos, captions=captions, caption_times=caption_times), **kwargs)  # type: ignore[attr-defined]
 
-    async def videoDownload(self, url: str | None = None, job_id: str | None = None, quality: str = "720", format: str = "mp4", start_seconds: float | None = None, end_seconds: float | None = None, webhook_url: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    async def videoDownload(self, url: str | None = None, job_id: str | None = None, quality: str = "720", format: str = "mp4", start_seconds: float | None = None, end_seconds: float | None = None, webhook_url: str | None = None, background: bool = False, **kwargs: Any) -> SuprsonicResult:
         """Download video from any URL and return a temporary download link."""
-        return await self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url, background=background), **kwargs)  # type: ignore[attr-defined]
 
-    async def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, **kwargs: Any) -> SuprsonicResult:
+    async def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, source_job_id: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Watch a video from its link: time-stamped pictures of what is shown and a time-stamped transcript of what is said."""
-        return await self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, source_job_id=source_job_id), **kwargs)  # type: ignore[attr-defined]
 
     async def adBreakdown(self, url: str, frames: int = 24, language: str | None = None, context: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Break down a TikTok, Instagram Reels, YouTube or Facebook video ad into its hook, script, transcript, pacing and scene-by-scene storyboard."""

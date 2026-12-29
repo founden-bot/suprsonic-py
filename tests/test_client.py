@@ -156,6 +156,16 @@ def test_video_download_polling_and_google_maps_helpers() -> None:
     part = next(c["params"] for c in calls if c["capability"] == "video-download" and "end_seconds" in c["params"])
     assert (part["start_seconds"], part["end_seconds"]) == (0, 9.5)
 
+    before = len(calls)
+    pending = client.video_download("https://example.com/v", format="m4a", background=True)
+    assert pending.data and pending.data["job_id"] == "vdl_42" and pending.credits_used == 0
+    ready = client.video_download(job_id=pending.data["job_id"], background=True)
+    assert ready.data and ready.data["download_url"]
+    assert [c["params"]["background"] for c in calls[before:]] == [True, True]
+    before = len(calls)
+    client.video_download("https://example.com/v", background=True, wait=True, poll_interval=0)
+    assert [c["params"]["background"] for c in calls[before:]] == [True, True]
+
     # Asked for with a webhook_url, the file is sent there: one call, never waited for.
     before = len(calls)
     client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", webhook_url="https://api.example.com/hooks/video", wait=True)
@@ -171,10 +181,13 @@ def test_video_download_polling_and_google_maps_helpers() -> None:
 
 @pytest.mark.asyncio
 async def test_async_video_download_polling() -> None:
+    requests: list[dict] = []
+
     def handler(request: httpx.Request) -> httpx.Response:
         import json
 
         payload = json.loads(request.content.decode("utf-8"))
+        requests.append(payload["params"])
         if payload.get("params", {}).get("job_id") == "vdl_async":
             return httpx.Response(200, json={"success": True, "data": {"status": "completed", "download_url": "https://cdn.example/a.mp3"}, "credits_used": 2})
         return httpx.Response(200, json={"success": True, "data": {"status": "processing", "job_id": "vdl_async"}, "credits_used": 0})
@@ -187,6 +200,14 @@ async def test_async_video_download_polling() -> None:
         )
         dl = await client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", format="mp3", wait=True, poll_interval=0.0, max_wait=5.0)
         assert dl.success is True and dl.data is not None and dl.data["download_url"] == "https://cdn.example/a.mp3"
+
+        assert all("background" not in p for p in requests)
+        pending = await client.video_download("https://example.com/v", background=True)
+        assert pending.data and pending.data["job_id"] == "vdl_async"
+        done = await client.video_download(job_id="vdl_async", background=True)
+        assert done.credits_used == 2 and requests[-1]["background"] is True
+        await client.video_download("https://example.com/v", background=True, wait=True, poll_interval=0)
+        assert len(requests) == 6 and all(p["background"] for p in requests[2:])
 
         caps = await client.video_info("https://www.tiktok.com/@nasa/video/7722259756647288077", captions="original", caption_times=True)
         assert caps.success is True

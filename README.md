@@ -100,6 +100,22 @@ intel = client.site_intel("stripe.com", mode="tech-stack")
 shot = client.run("screenshot", url="https://stripe.com", full_page=True)
 ```
 
+## Downloads in short requests
+
+A queue worker can start or check a whole file in one request, without a public callback.
+
+```python
+def download_step(url, job_id=None):
+    if job_id:
+        return client.video_download(job_id=job_id, background=True)
+    return client.video_download(url, format="m4a", background=True)
+
+result = download_step("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+print(result.data if result.success else result.error)
+```
+
+When the result says `processing`, save the `job_id` and schedule the next call after `retry_after_seconds`. Each check uses the same account and `background` setting. Leave `wait` off so the worker can exit. On `done`, save the file from `download_url` within 24 hours of completion. The first handoff costs 3 credits for MP4 or 2 for M4A or MP3. Pending checks and repeat collections of the same job are free. For clips, use `webhook_url` or the regular download.
+
 ## Keyless Pay-Per-Call (x402 & Stripe MPP)
 
 Autonomous agents can call 26 Suprsonic endpoints ($0.01 to $0.09/call, including `/api/pay/search`, `/api/pay/scrape`, `/api/pay/google-maps`, `/api/pay/video-download`, `/api/pay/subtitle`, `/api/pay/stt`, and `/api/pay/transcribe`) with zero API key or signup via [suprsonic.ai/pay-per-call](https://suprsonic.ai/pay-per-call) (`https://suprsonic.ai/openapi.json` and `https://suprsonic.ai/.well-known/x402`).

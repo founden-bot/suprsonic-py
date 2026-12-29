@@ -267,6 +267,7 @@ class Suprsonic(GeneratedSyncMethods):
         start_seconds: float | None = None,
         end_seconds: float | None = None,
         webhook_url: str | None = None,
+        background: bool = False,
         wait: bool = False,
         poll_interval: float = 3.0,
         max_wait: float = 120.0,
@@ -274,6 +275,8 @@ class Suprsonic(GeneratedSyncMethods):
     ) -> SuprsonicResult:
         """Download a public video or extract MP3/M4A audio (POST /v1/video/download).
 
+        For whole files, background=True returns the current status without holding the HTTP
+        connection open for the download. Pass it again with job_id for a short check.
         When wait=True and a long video answers status='processing' with a job_id, polls that
         job_id automatically (at 0 credits while processing) until the download_url is ready or
         max_wait seconds elapse.
@@ -285,6 +288,8 @@ class Suprsonic(GeneratedSyncMethods):
         that https address when the download ends. There is nothing to wait for, so wait is ignored.
         """
         params: dict[str, Any] = {"quality": quality, "format": format}
+        if background:
+            params["background"] = True
         if webhook_url is not None:
             params["webhook_url"] = webhook_url
             wait = False
@@ -305,7 +310,7 @@ class Suprsonic(GeneratedSyncMethods):
             if not poll_job_id or time.monotonic() >= deadline:
                 break
             time.sleep(max(0.0, min(poll_interval, deadline - time.monotonic())))
-            result = self.run("video-download", job_id=poll_job_id)
+            result = self.run("video-download", job_id=poll_job_id, **({"background": True} if background else {}))
         return result
 
     def google_maps(
@@ -498,6 +503,7 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         start_seconds: float | None = None,
         end_seconds: float | None = None,
         webhook_url: str | None = None,
+        background: bool = False,
         wait: bool = False,
         poll_interval: float = 3.0,
         max_wait: float = 120.0,
@@ -505,6 +511,8 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
     ) -> SuprsonicResult:
         """Download a public video or extract MP3/M4A audio (POST /v1/video/download).
 
+        For whole files, background=True returns the current status without holding the HTTP
+        connection open for the download. Pass it again with job_id for a short check.
         When wait=True and a long video answers status='processing' with a job_id, polls that
         job_id automatically (at 0 credits while processing) until the download_url is ready or
         max_wait seconds elapse.
@@ -516,6 +524,8 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         that https address when the download ends. There is nothing to wait for, so wait is ignored.
         """
         params: dict[str, Any] = {"quality": quality, "format": format}
+        if background:
+            params["background"] = True
         if webhook_url is not None:
             params["webhook_url"] = webhook_url
             wait = False
@@ -536,7 +546,7 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
             if not poll_job_id or time.monotonic() >= deadline:
                 break
             await asyncio.sleep(max(0.0, min(poll_interval, deadline - time.monotonic())))
-            result = await self.run("video-download", job_id=poll_job_id)
+            result = await self.run("video-download", job_id=poll_job_id, **({"background": True} if background else {}))
         return result
 
     async def google_maps(
