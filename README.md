@@ -6,9 +6,28 @@ Start with 25 free credits (no card required). For production volume, prepaid do
 
 Buy once, no subscription (each link opens Stripe checkout with automatic invoice PDF after you sign in): [$9 Starter Pack (500 credits)](https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$25 Builder Pack (2,000 credits)](https://suprsonic.ai/get-api-key?buy_pack=builder_2000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$99 Pro Pack (9,000 credits, +10% bonus)](https://suprsonic.ai/get-api-key?buy_pack=pro_99&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$250 Growth Pack (23,000 credits, +15% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_250&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$1,000 Scale Pack (96,000 credits, +20% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_1000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), or a [$25-$500 prepaid dollar balance](https://suprsonic.ai/get-api-key?buy_pack=balance_25&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk) at the per-1,000 rates above. Get a key with 25 free credits at [suprsonic.ai/get-api-key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk).
 
-## Drop-in base URLs (1-line base URL swap)
+## Drop-in Python clients and base URLs (1-line swap)
 
-Client code written for SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce's /v2/validate, People Data Labs or BuiltWith requests can point its base URL at Suprsonic. Suprsonic answers with that API's field names, some fields stay empty, and each guide at [suprsonic.ai/switch](https://suprsonic.ai/switch) lists what differs. The base URLs are in `SUPRSONIC_DROP_IN_URLS`. Suprsonic is not affiliated with or endorsed by SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce, People Data Labs or BuiltWith; their names are trademarks of their owners, used here only to say which requests Suprsonic accepts.
+Replace SerpAPI, Tavily, or Firecrawl in Python with zero extra packages using `suprsonic`'s built-in drop-in clients (they share your saved `suprsonic login` key or `SUPRSONIC_API_KEY`, and failed calls cost 0 credits):
+
+```python
+from suprsonic import GoogleSearch, TavilyClient, FirecrawlApp
+
+# Drop-in SerpAPI (Google SERP, Maps, News, Scholar, Shopping)
+serp = GoogleSearch({"q": "best video download api", "num": 5}).get_dict()
+
+# Drop-in Tavily (search + extract)
+tavily = TavilyClient()
+hits = tavily.search("n8n youtube download workflow", max_results=5)
+md = tavily.extract("https://suprsonic.ai/apis/video-download")
+
+# Drop-in Firecrawl (anti-bot webpage to Markdown)
+page = FirecrawlApp().scrape_url("https://stripe.com/docs")
+```
+
+Existing HTTP clients written for SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce's /v2/validate, People Data Labs or BuiltWith can also point their base URL at Suprsonic. Suprsonic answers with that API's field names, some fields stay empty, and each guide at [suprsonic.ai/switch](https://suprsonic.ai/switch) lists what differs. The base URLs are in `SUPRSONIC_DROP_IN_URLS`. Suprsonic is not affiliated with or endorsed by SerpAPI, Tavily, Exa, Apify, Firecrawl, Hunter.io, ZeroBounce, People Data Labs or BuiltWith; their names are trademarks of their owners, used here only to say which requests Suprsonic accepts.
+
+Running **n8n Cloud or self-hosted n8n**? Use our n8n-verified community node [`n8n-nodes-suprsonic`](https://www.npmjs.com/package/n8n-nodes-suprsonic) on the same API key for YouTube/TikTok/Instagram/Facebook/X video downloads, clipping, captions, watch, ad breakdowns, scraping, and enrichment.
 
 ```python
 from suprsonic import SUPRSONIC_DROP_IN_URLS
@@ -73,6 +92,10 @@ videos = client.video_info("https://www.tiktok.com/@nasa", max_videos=50)
 # Watch a video from its link (time-stamped frames + transcript)
 watched = client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", end_seconds=60)
 
+# Or ask it something: the answer comes in words, with the times it rests on
+asked = client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", question="What does he say about the elephants?", wait=True)
+print(asked.data["answer"], asked.data["moments"])
+
 # Download a public video or extract MP3 audio (with automatic long-video polling)
 dl = client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", quality="720", format="mp4", wait=True)
 
@@ -82,6 +105,9 @@ clip = client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", star
 # Or have the file's link sent to your own server when it is ready, signed, with nothing to wait for
 # (https://suprsonic.ai/apis/video-download#webhook)
 job = client.video_download("https://www.youtube.com/watch?v=q0ocsiac9GA", webhook_url="https://api.yourapp.com/hooks/video")
+
+# Or straight into your own bucket: sign an address for one PUT with your storage's SDK, and send only that
+saved = client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", upload_url=presigned_put_url, wait=True)
 
 # Transcribe YouTube/audio or generate SRT/VTT subtitles
 subtitles = client.generate_subtitles("https://static.deepgram.com/examples/Bueller-Life-moves-pretty-fast.wav", format="srt")
