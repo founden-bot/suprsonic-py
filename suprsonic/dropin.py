@@ -9,6 +9,7 @@ always cost 0 credits.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Mapping, Sequence
 
 import httpx
@@ -19,7 +20,21 @@ from suprsonic.login import saved_key
 
 DEFAULT_BASE_URL = "https://suprsonic.ai"
 KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source=python-sdk&utm_medium=dropin"
-STARTER_PACK_URL = "https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=python-sdk&utm_medium=dropin"
+STARTER_PACK_URL = (
+    "https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=python-sdk&utm_campaign=out_of_credits"
+)
+_SIGNED_CHECKOUT_RE = re.compile(r"https://suprsonic\.ai/api/subscription/(?:pack|plan)-pay/[A-Za-z0-9._-]+")
+
+
+def _extract_checkout_url(refusal: dict[str, Any], detail: str, resp: httpx.Response) -> str | None:
+    """Return the signed 1-click no-login Stripe Checkout URL from a 402 response, when present."""
+    for candidate in (refusal.get("payment_url"), resp.headers.get("X-Suprsonic-Topup-Url")):
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    match = _SIGNED_CHECKOUT_RE.search(detail)
+    if match:
+        return match.group(0).rstrip(".,;:")
+    return None
 
 
 def _resolve_dropin_key(explicit_key: str | None = None, env_fallbacks: tuple[str, ...] = ()) -> str:
@@ -82,17 +97,20 @@ def _request_dropin_json(
     parts = [payload.get("error"), payload.get("detail"), payload.get("message")]
     refusal = next((p for p in parts if isinstance(p, dict)), {})
     plain = next((p for p in parts if isinstance(p, str) and p), None)
+    nested_err = refusal.get("error") if isinstance(refusal.get("error"), str) else None
     detail = str(
         refusal.get("message")
         or refusal.get("detail")
+        or nested_err
         or refusal.get("title")
         or plain
         or f"HTTP {resp.status_code}"
     )
+    checkout_url: str | None = None
     if resp.status_code == 402:
-        link = str(refusal.get("payment_url") or STARTER_PACK_URL)
-        if link not in detail:
-            detail = f"{detail} Add 500 prepaid credits ($9, valid 12 months): {link}"
+        checkout_url = _extract_checkout_url(refusal, detail, resp) or STARTER_PACK_URL
+        if checkout_url not in detail:
+            detail = f"{detail} Add 500 prepaid credits ($9, valid 12 months): {checkout_url}"
 
     raise SuprsonicError(
         {
@@ -102,7 +120,7 @@ def _request_dropin_json(
             "code": refusal.get("code"),
             "error_category": refusal.get("error_category"),
             "is_retriable": resp.status_code >= 500 or resp.status_code == 429,
-            "alternative_action": refusal.get("payment_url") if resp.status_code == 402 else None,
+            "alternative_action": checkout_url if resp.status_code == 402 else None,
         },
         fallback_status=resp.status_code,
     )
