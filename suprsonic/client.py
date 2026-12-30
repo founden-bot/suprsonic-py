@@ -68,7 +68,7 @@ def _parse_agent_response(resp: httpx.Response) -> SuprsonicResult:
             error={"title": f"HTTP {resp.status_code}", "status": resp.status_code, "detail": str(body)[:300]},
         )
 
-    # Handle non-envelope responses (401, 402, 429, etc. return {"detail": ...})
+    # Older gateways returned {"detail": ...} instead of the current error envelope.
     if "detail" in body and "success" not in body:
         detail = body["detail"]
         if isinstance(detail, dict):
@@ -129,8 +129,21 @@ class _CapabilityNamespace:
     def find(self, **params: Any) -> SuprsonicResult:
         return self._client.run(self._capability, **params)
 
-    def __call__(self, **params: Any) -> SuprsonicResult:
-        return self._client.run(self._capability, **params)
+    def __call__(self, *args: Any, **params: Any) -> SuprsonicResult:
+        # A namespace also replaces a generated method. Keep its positional argument order.
+        if args:
+            return getattr(GeneratedSyncMethods, self._capability)(self._client, *args, **params)
+        return self.find(**params)
+
+
+def _job_check(job_id: str, background: bool) -> dict[str, Any]:
+    """Only the job and the wait preference carry over from a start to a check."""
+    return {"job_id": job_id, "background": True} if background else {"job_id": job_id}
+
+
+def _on_its_way(data: dict[str, Any]) -> bool:
+    """Whether a download, or the upload it was asked to make, still has to end."""
+    return data.get("status") == "processing" or (data.get("upload") or {}).get("state") == "waiting"
 
 
 def _headers(api_key: str, client_name: str | None) -> dict[str, str]:
@@ -167,6 +180,8 @@ class Suprsonic(GeneratedSyncMethods):
         timeout: float = 120.0,
         client_name: str | None = None,
         raise_on_error: bool = False,
+        *,
+        transport: httpx.BaseTransport | None = None,
     ):
         resolved_key = _resolve_api_key(api_key)
         self._api_key = resolved_key
@@ -176,6 +191,7 @@ class Suprsonic(GeneratedSyncMethods):
             base_url=self._base_url,
             headers=_headers(resolved_key, client_name),
             timeout=timeout,
+            transport=transport,
         )
 
         # Capability namespaces
@@ -247,15 +263,34 @@ class Suprsonic(GeneratedSyncMethods):
         end_seconds: float | None = None,
         frames: int = 24,
         language: str | None = None,
+        question: str | None = None,
+        wait: bool = False,
+        max_wait: float = 300.0,
         idempotency_key: str | None = None,
     ) -> SuprsonicResult:
-        """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch)."""
+        """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch).
+
+        A `question` about it is answered in data["answer"], with the times it rests on in data["moments"].
+        A long video answers status='processing' first, at 0 credits: wait=True asks again until it is watched
+        or max_wait seconds have gone.
+        """
         params: dict[str, Any] = {"url": url, "start_seconds": start_seconds, "frames": frames}
         if end_seconds is not None:
             params["end_seconds"] = end_seconds
         if language is not None:
             params["language"] = language
-        return self.run("video-watch", idempotency_key=idempotency_key, **params)
+        if question is not None:
+            params["question"] = question
+        result = self.run("video-watch", idempotency_key=idempotency_key, **params)
+        deadline = time.monotonic() + max_wait
+        while wait and result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":
+            if time.monotonic() >= deadline:
+                break
+            if result.data.get("source_job_id"):
+                params["source_job_id"] = result.data["source_job_id"]
+            time.sleep(max(0.0, min(result.data.get("retry_after_seconds") or 3.0, deadline - time.monotonic())))
+            result = self.run("video-watch", **params)
+        return result
 
     def video_download(
         self,
@@ -267,6 +302,8 @@ class Suprsonic(GeneratedSyncMethods):
         start_seconds: float | None = None,
         end_seconds: float | None = None,
         webhook_url: str | None = None,
+        upload_url: str | None = None,
+        upload_headers: dict[str, str] | None = None,
         background: bool = False,
         wait: bool = False,
         poll_interval: float = 3.0,
@@ -286,6 +323,10 @@ class Suprsonic(GeneratedSyncMethods):
 
         With webhook_url the call returns at once, and the file's link, or why there is none, is sent to
         that https address when the download ends. There is nothing to wait for, so wait is ignored.
+
+        With upload_url, an address your storage signed for one PUT (S3, R2, Google Cloud Storage, Azure), the
+        file goes straight there. wait=True then waits until it has arrived: data["upload"]["state"] is
+        "delivered", or "gave_up" with the storage's last_answer. upload_headers are sent with that PUT.
         """
         params: dict[str, Any] = {"quality": quality, "format": format}
         if background:
@@ -293,6 +334,10 @@ class Suprsonic(GeneratedSyncMethods):
         if webhook_url is not None:
             params["webhook_url"] = webhook_url
             wait = False
+        if upload_url is not None:
+            params["upload_url"] = upload_url
+        if upload_headers is not None:
+            params["upload_headers"] = upload_headers
         if start_seconds is not None:
             params["start_seconds"] = start_seconds
         if end_seconds is not None:
@@ -305,12 +350,12 @@ class Suprsonic(GeneratedSyncMethods):
         if not wait or not result.success or not isinstance(result.data, dict):
             return result
         deadline = time.monotonic() + max_wait
-        while result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":
+        while result.success and isinstance(result.data, dict) and _on_its_way(result.data):
             poll_job_id = result.data.get("job_id")
             if not poll_job_id or time.monotonic() >= deadline:
                 break
             time.sleep(max(0.0, min(poll_interval, deadline - time.monotonic())))
-            result = self.run("video-download", job_id=poll_job_id, **({"background": True} if background else {}))
+            result = self.run("video-download", **_job_check(poll_job_id, background))
         return result
 
     def google_maps(
@@ -379,8 +424,10 @@ class _AsyncCapabilityNamespace:
     async def find(self, **params: Any) -> SuprsonicResult:
         return await self._client.run(self._capability, **params)
 
-    async def __call__(self, **params: Any) -> SuprsonicResult:
-        return await self._client.run(self._capability, **params)
+    async def __call__(self, *args: Any, **params: Any) -> SuprsonicResult:
+        if args:
+            return await getattr(GeneratedAsyncMethods, self._capability)(self._client, *args, **params)
+        return await self.find(**params)
 
 
 class AsyncSuprsonic(GeneratedAsyncMethods):
@@ -403,6 +450,8 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         timeout: float = 120.0,
         client_name: str | None = None,
         raise_on_error: bool = False,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
     ):
         resolved_key = _resolve_api_key(api_key)
         self._api_key = resolved_key
@@ -412,6 +461,7 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
             base_url=self._base_url,
             headers=_headers(resolved_key, client_name),
             timeout=timeout,
+            transport=transport,
         )
 
         # Capability namespaces
@@ -483,15 +533,34 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         end_seconds: float | None = None,
         frames: int = 24,
         language: str | None = None,
+        question: str | None = None,
+        wait: bool = False,
+        max_wait: float = 300.0,
         idempotency_key: str | None = None,
     ) -> SuprsonicResult:
-        """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch)."""
+        """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch).
+
+        A `question` about it is answered in data["answer"], with the times it rests on in data["moments"].
+        A long video answers status='processing' first, at 0 credits: wait=True asks again until it is watched
+        or max_wait seconds have gone.
+        """
         params: dict[str, Any] = {"url": url, "start_seconds": start_seconds, "frames": frames}
         if end_seconds is not None:
             params["end_seconds"] = end_seconds
         if language is not None:
             params["language"] = language
-        return await self.run("video-watch", idempotency_key=idempotency_key, **params)
+        if question is not None:
+            params["question"] = question
+        result = await self.run("video-watch", idempotency_key=idempotency_key, **params)
+        deadline = time.monotonic() + max_wait
+        while wait and result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":
+            if time.monotonic() >= deadline:
+                break
+            if result.data.get("source_job_id"):
+                params["source_job_id"] = result.data["source_job_id"]
+            await asyncio.sleep(max(0.0, min(result.data.get("retry_after_seconds") or 3.0, deadline - time.monotonic())))
+            result = await self.run("video-watch", **params)
+        return result
 
     async def video_download(
         self,
@@ -503,6 +572,8 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         start_seconds: float | None = None,
         end_seconds: float | None = None,
         webhook_url: str | None = None,
+        upload_url: str | None = None,
+        upload_headers: dict[str, str] | None = None,
         background: bool = False,
         wait: bool = False,
         poll_interval: float = 3.0,
@@ -522,6 +593,10 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
 
         With webhook_url the call returns at once, and the file's link, or why there is none, is sent to
         that https address when the download ends. There is nothing to wait for, so wait is ignored.
+
+        With upload_url, an address your storage signed for one PUT (S3, R2, Google Cloud Storage, Azure), the
+        file goes straight there. wait=True then waits until it has arrived: data["upload"]["state"] is
+        "delivered", or "gave_up" with the storage's last_answer. upload_headers are sent with that PUT.
         """
         params: dict[str, Any] = {"quality": quality, "format": format}
         if background:
@@ -529,6 +604,10 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         if webhook_url is not None:
             params["webhook_url"] = webhook_url
             wait = False
+        if upload_url is not None:
+            params["upload_url"] = upload_url
+        if upload_headers is not None:
+            params["upload_headers"] = upload_headers
         if start_seconds is not None:
             params["start_seconds"] = start_seconds
         if end_seconds is not None:
@@ -541,12 +620,12 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         if not wait or not result.success or not isinstance(result.data, dict):
             return result
         deadline = time.monotonic() + max_wait
-        while result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":
+        while result.success and isinstance(result.data, dict) and _on_its_way(result.data):
             poll_job_id = result.data.get("job_id")
             if not poll_job_id or time.monotonic() >= deadline:
                 break
             await asyncio.sleep(max(0.0, min(poll_interval, deadline - time.monotonic())))
-            result = await self.run("video-download", job_id=poll_job_id, **({"background": True} if background else {}))
+            result = await self.run("video-download", **_job_check(poll_job_id, background))
         return result
 
     async def google_maps(

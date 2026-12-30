@@ -1,0 +1,114 @@
+{
+  "simulated": true,
+  "method": "POST",
+  "path": "/v1/agent",
+  "requests": {
+    "start": {
+      "capability": "video-download",
+      "params": {"url": "https://source.invalid/demo", "quality": "720", "format": "mp4", "background": true}
+    },
+    "poll": {
+      "capability": "video-download",
+      "params": {"job_id": "vdl_simulated_01", "background": true}
+    }
+  },
+  "scenarios": {
+    "done": [["start", "processing"], ["poll", "done"]],
+    "video_private": [["start", "processing"], ["poll", "video_private"]],
+    "insufficient_credits": [["start", "insufficient_credits"]]
+  },
+  "responses": {
+    "processing": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "status": "processing",
+          "job_id": "vdl_simulated_01",
+          "retry_after_seconds": 20,
+          "message": "Simulated download in progress. Send job_id and background=true to check it."
+        },
+        "error": null,
+        "metadata": {
+          "provider_used": null, "providers_tried": [], "mode_used": null, "response_time_ms": 0,
+          "request_id": "req_simulated_start", "capability": "video-download", "params": null, "read_at": null
+        },
+        "credits_used": 0
+      }
+    },
+    "done": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "status": "done",
+          "job_id": "vdl_simulated_01",
+          "download_url": "https://files.invalid/simulated.mp4",
+          "expires_at": "2099-01-01T01:00:00+00:00",
+          "filename": "simulated.mp4",
+          "filesize_mb": 1.5,
+          "duration_seconds": 12,
+          "quality": "720",
+          "format": "mp4",
+          "title": "Simulated video",
+          "thumbnail_url": "https://files.invalid/simulated.jpg"
+        },
+        "error": null,
+        "metadata": {
+          "provider_used": null, "providers_tried": [], "mode_used": null, "response_time_ms": 0,
+          "request_id": "req_simulated_done", "capability": "video-download", "params": null, "read_at": null,
+          "credits_remaining": 97
+        },
+        "credits_used": 3
+      }
+    },
+    "video_private": {
+      "status": 422,
+      "body": {
+        "success": false,
+        "data": null,
+        "error": {
+          "type": "https://api.o-mega.ai/errors/video-download-failed",
+          "title": "Video download failed",
+          "status": 422,
+          "detail": "Simulated source says this video is private.",
+          "is_retriable": false,
+          "retry_after_seconds": null,
+          "alternative_action": null,
+          "error_category": "content_access",
+          "code": "video_private",
+          "message": "Simulated source says this video is private."
+        },
+        "metadata": {
+          "provider_used": null, "providers_tried": [], "mode_used": null, "response_time_ms": 0,
+          "request_id": "req_simulated_private", "capability": "video-download", "params": null, "read_at": null
+        },
+        "credits_used": 0
+      }
+    },
+    "insufficient_credits": {
+      "status": 402,
+      "body": {
+        "success": false,
+        "data": null,
+        "error": {
+          "type": "https://api.o-mega.ai/errors/insufficient-credits",
+          "title": "Insufficient Suprsonic API credits",
+          "status": 402,
+          "detail": "The simulated account has too few credits.",
+          "is_retriable": false,
+          "retry_after_seconds": null,
+          "alternative_action": "Check the simulated balance at https://account.invalid/credits.",
+          "payment_url": "https://account.invalid/credits",
+          "error_category": "billing",
+          "message": "The simulated account has too few credits. Check the simulated balance at https://account.invalid/credits."
+        },
+        "metadata": {
+          "provider_used": null, "providers_tried": [], "mode_used": null, "response_time_ms": 0,
+          "request_id": "req_simulated_credits", "capability": null, "params": null, "read_at": null
+        },
+        "credits_used": 0
+      }
+    }
+  }
+}

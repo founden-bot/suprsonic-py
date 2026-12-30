@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "suprsonic"
-version = "0.3.27"
-description = "Suprsonic Python SDK: Video Download API, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
+version = "0.3.28"
+description = "Suprsonic Python SDK: Video Download API with offline integration tests, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -71,3 +71,4 @@ Documentation = "https://suprsonic.ai/apis"
 Pricing = "https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=python_sdk"
 Repository = "https://github.com/founden-bot/suprsonic-py"
 Playground = "https://suprsonic.ai/playground"
+"Offline tests" = "https://github.com/founden-bot/suprsonic-py#test-a-video-integration-offline"

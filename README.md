@@ -2,6 +2,49 @@
 
 Python SDK for [Suprsonic](https://suprsonic.ai). One API key for Google SERP, Google Maps places and reviews, web scraping, email finding and verification, company enrichment, tech-stack/WHOIS intelligence, screenshots, transcription, and 20+ agent capabilities.
 
+## Test a video integration offline
+
+Run three tests with the real Python SDK and **simulated responses**. No sign-in, API key or credits are needed. After installation the tests run without a network connection.
+
+```sh
+python -m pip install --upgrade suprsonic
+python -m suprsonic.testing
+```
+
+Look for three passing tests. A background download starts with a job ID. A second request checks that job and gets a file link or an HTTP 422 with `video_private`. A separate test handles HTTP 402 before any job starts.
+
+### Use it in your own suite
+
+Save this as `test_import.py` and run `python -m unittest test_import`. Replace `import_video` with your worker and pass it the client from the test. The worker can use a regular `Suprsonic` client in production.
+
+```python
+import unittest
+from suprsonic.testing import VideoDownload
+
+
+def import_video(api, url, *, poll_interval):
+    result = api.video_download(url, background=True, wait=True, poll_interval=poll_interval)
+    if result.error and result.error.get("code") == "video_private":
+        return "request a public link"
+    result.raise_for_status()
+    return result.data.get("download_url")
+
+
+class TestImport(unittest.TestCase):
+    def test_private_video(self):
+        case = VideoDownload("video_private")
+        with case.client() as api:
+            self.assertEqual(import_video(api, case.url, poll_interval=0), "request a public link")
+```
+
+Use `VideoDownload("done")`, `VideoDownload("video_private")` or `VideoDownload("insufficient_credits")`. For async code use `async with case.async_client() as api`. Both clients accept `raise_on_error=True`. The [complete worker and tests](https://github.com/founden-bot/suprsonic-py/blob/main/suprsonic/testing/__main__.py) show how to handle exceptions.
+
+The test checks the outgoing `POST /v1/agent` requests for a background MP4 at the default 720 quality. A wrong job ID, missing check or extra request fails the test. Set `url=` and `idempotency_key=` on the case to check your own source URL and start key. A job check uses the job ID without the start key. Use a zero polling delay only in tests.
+
+Only the injected client is offline. It ignores saved keys. It never fetches a video or creates a usable file or payment link. The `req_simulated_` request IDs, `.invalid` links and credit counts belong to the simulation. The [request and response JSON](https://github.com/founden-bot/suprsonic-py/blob/main/suprsonic/testing/video-download.json) can also be used in other languages. For live calls, [get an API key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=python_sdk&utm_campaign=offline_video) and use the normal client below.
+
+## Live usage and pricing
+
 Start with 25 free credits (no card required). For production volume, prepaid dollar balances ($25 / $100 / $250 / $500 / $1,000 / $2,500) and volume credit packs ($250 +15%, $1,000 +20%, $2,500 +25%) include automatic Stripe invoice PDFs and bill at flat per-1,000 rates: **$2 / 1,000 video details and captions** (YouTube & TikTok, 0 when a video has none), **$3 / 1,000 Google SERP**, **$6 / 1,000 Google Maps pages**, **$1 to $5 / 1,000 web scrapes**, **$6 / 1,000 email verifications**, **$10 / 1,000 company enrichments**, and **$2 / 1,000 tech stack lookups**. Failed calls cost nothing. Try YouTube or TikTok captions in your browser without an account at [suprsonic.ai/youtube-transcript](https://suprsonic.ai/youtube-transcript?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk) or [suprsonic.ai/tiktok-transcript](https://suprsonic.ai/tiktok-transcript?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk).
 
 Buy once, no subscription (each link opens Stripe checkout with automatic invoice PDF after you sign in): [$9 Starter Pack (500 credits)](https://suprsonic.ai/get-api-key?buy_pack=starter_500&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$25 Builder Pack (2,000 credits)](https://suprsonic.ai/get-api-key?buy_pack=builder_2000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$99 Pro Pack (9,000 credits, +10% bonus)](https://suprsonic.ai/get-api-key?buy_pack=pro_99&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$250 Growth Pack (23,000 credits, +15% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_250&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), [$1,000 Scale Pack (96,000 credits, +20% bonus)](https://suprsonic.ai/get-api-key?buy_pack=volume_1000&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk), or a [$25-$500 prepaid dollar balance](https://suprsonic.ai/get-api-key?buy_pack=balance_25&utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk) at the per-1,000 rates above. Get a key with 25 free credits at [suprsonic.ai/get-api-key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk).

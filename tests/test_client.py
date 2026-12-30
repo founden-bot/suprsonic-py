@@ -10,6 +10,7 @@ from suprsonic import AsyncSuprsonic, Suprsonic, SuprsonicError
 
 def test_reads_api_key_from_env_and_raises_clear_error_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SUPRSONIC_API_KEY", raising=False)
+    monkeypatch.setattr("suprsonic.client.saved_key", lambda: "")
     with pytest.raises(ValueError, match="SUPRSONIC_API_KEY"):
         Suprsonic()
 
@@ -42,12 +43,7 @@ def test_account_ask_idempotency_and_error_handling() -> None:
             return httpx.Response(502, text="<html>Bad Gateway</html>")
         return httpx.Response(200, json={"success": True, "data": {"ok": True}, "credits_used": 1})
 
-    client = Suprsonic("omk_test_key")
-    client._http = httpx.Client(
-        base_url="https://suprsonic.ai",
-        headers={"Authorization": "Bearer omk_test_key"},
-        transport=httpx.MockTransport(handler),
-    )
+    client = Suprsonic("omk_test_key", transport=httpx.MockTransport(handler))
 
     acct = client.account()
     assert acct["credits"] == 25
@@ -81,12 +77,7 @@ async def test_async_client_account_and_ask() -> None:
             return httpx.Response(200, json={"credits": 9000, "balance_usd": 25.0})
         return httpx.Response(200, json={"success": True, "data": {"answer": "done"}, "credits_used": 1})
 
-    async with AsyncSuprsonic("omk_async_key") as client:
-        client._http = httpx.AsyncClient(
-            base_url="https://suprsonic.ai",
-            headers={"Authorization": "Bearer omk_async_key"},
-            transport=httpx.MockTransport(handler),
-        )
+    async with AsyncSuprsonic("omk_async_key", transport=httpx.MockTransport(handler)) as client:
         acct = await client.account()
         assert acct["balance_usd"] == 25.0
         res = await client.ask("Enrich stripe.com", idempotency_key="async-1")
@@ -105,16 +96,14 @@ def test_video_download_polling_and_google_maps_helpers() -> None:
         params = payload.get("params", {})
         if cap == "video-download" and "url" in params:
             return httpx.Response(200, json={"success": True, "data": {"status": "processing", "job_id": "vdl_42"}, "credits_used": 0})
+        if cap == "video-download" and params.get("job_id") == "vdl_42" and any("upload_url" in c["params"] for c in calls):
+            state = "delivered" if [c["params"].get("job_id") for c in calls[-2:]] == ["vdl_42"] * 2 else "waiting"
+            return httpx.Response(200, json={"success": True, "data": {"status": "done", "job_id": "vdl_42", "upload": {"state": state}}, "credits_used": 3})
         if cap == "video-download" and params.get("job_id") == "vdl_42":
-            return httpx.Response(200, json={"success": True, "data": {"status": "completed", "job_id": "vdl_42", "download_url": "https://cdn.example/v.mp4"}, "credits_used": 3})
+            return httpx.Response(200, json={"success": True, "data": {"status": "done", "job_id": "vdl_42", "download_url": "https://cdn.example/v.mp4"}, "credits_used": 3})
         return httpx.Response(200, json={"success": True, "data": {"ok": True}, "credits_used": 1})
 
-    client = Suprsonic("omk_test_key")
-    client._http = httpx.Client(
-        base_url="https://suprsonic.ai",
-        headers={"Authorization": "Bearer omk_test_key"},
-        transport=httpx.MockTransport(handler),
-    )
+    client = Suprsonic("omk_test_key", transport=httpx.MockTransport(handler))
 
     info = client.video_info("https://www.youtube.com/watch?v=jNQXAC9IVRw")
     assert info.success is True
@@ -171,6 +160,14 @@ def test_video_download_polling_and_google_maps_helpers() -> None:
     client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", webhook_url="https://api.example.com/hooks/video", wait=True)
     assert [c["params"].get("webhook_url") for c in calls[before:]] == ["https://api.example.com/hooks/video"]
 
+    # Sent to the caller's own storage, it is waited for until the file has arrived there.
+    before = len(calls)
+    put = "https://bucket.example.com/v.mp4?signature=1"
+    saved = client.video_download("https://example.com/v", upload_url=put, upload_headers={"x-tag": "a"}, wait=True, poll_interval=0)
+    assert saved.data and saved.data["upload"]["state"] == "delivered"
+    assert calls[before]["params"]["upload_url"] == put and calls[before]["params"]["upload_headers"] == {"x-tag": "a"}
+    assert [c["params"].get("job_id") for c in calls[before:]] == [None, "vdl_42", "vdl_42"]
+
     maps = client.google_maps("coffee shops in Austin", ll="@30.2672,-97.7431,13z")
     reviews = client.google_maps_reviews("ChIJN1t_tDeuEmsRUsoyG83frY4", sort_by="newest")
     assert maps.success is True and reviews.success is True
@@ -189,15 +186,10 @@ async def test_async_video_download_polling() -> None:
         payload = json.loads(request.content.decode("utf-8"))
         requests.append(payload["params"])
         if payload.get("params", {}).get("job_id") == "vdl_async":
-            return httpx.Response(200, json={"success": True, "data": {"status": "completed", "download_url": "https://cdn.example/a.mp3"}, "credits_used": 2})
+            return httpx.Response(200, json={"success": True, "data": {"status": "done", "download_url": "https://cdn.example/a.mp3"}, "credits_used": 2})
         return httpx.Response(200, json={"success": True, "data": {"status": "processing", "job_id": "vdl_async"}, "credits_used": 0})
 
-    async with AsyncSuprsonic("omk_async_key") as client:
-        client._http = httpx.AsyncClient(
-            base_url="https://suprsonic.ai",
-            headers={"Authorization": "Bearer omk_async_key"},
-            transport=httpx.MockTransport(handler),
-        )
+    async with AsyncSuprsonic("omk_async_key", transport=httpx.MockTransport(handler)) as client:
         dl = await client.video_download("https://www.youtube.com/watch?v=jNQXAC9IVRw", format="mp3", wait=True, poll_interval=0.0, max_wait=5.0)
         assert dl.success is True and dl.data is not None and dl.data["download_url"] == "https://cdn.example/a.mp3"
 
@@ -235,12 +227,7 @@ def test_make_tool_functions_includes_video_and_subtitle_tools() -> None:
             return httpx.Response(200, json={"success": True, "data": {"srt": "1\n00:00:00,000 --> 00:00:02,000\nHi"}, "credits_used": 2})
         return httpx.Response(200, json={"success": True, "data": {"ok": True}, "credits_used": 1})
 
-    client = Suprsonic("omk_test_key")
-    client._http = httpx.Client(
-        base_url="https://suprsonic.ai",
-        headers={"Authorization": "Bearer omk_test_key"},
-        transport=httpx.MockTransport(handler),
-    )
+    client = Suprsonic("omk_test_key", transport=httpx.MockTransport(handler))
 
     tools = make_tool_functions(client=client)
     assert len(tools) == 15
@@ -259,3 +246,26 @@ def test_make_tool_functions_includes_video_and_subtitle_tools() -> None:
     sub_out = json.loads(tools["suprsonic_subtitle"]("https://www.instagram.com/reel/abc/", format="srt"))
     assert "00:00:00,000" in sub_out["srt"]
     client.close()
+
+
+def test_a_question_about_a_video_waits_until_it_is_answered() -> None:
+    import json
+
+    asked: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content)["params"])
+        done = "source_job_id" in asked[-1]
+        data = {"status": "done", "answer": "He likes their trunks [0:05].", "moments": []} if done else {
+            "status": "processing", "source_job_id": "vdl_7", "retry_after_seconds": 0.01}
+        return httpx.Response(200, json={"success": True, "data": data, "credits_used": 5 if done else 0})
+
+    client = Suprsonic("omk_test_key", transport=httpx.MockTransport(handler))
+    url = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+    pending = client.video_watch(url, question="What does he like?")
+    assert pending.data and pending.data["status"] == "processing"
+    asked.clear()
+    result = client.video_watch(url, question="What does he like?", wait=True)
+    assert result.data and result.data["answer"].startswith("He likes") and result.credits_used == 5
+    assert [("source_job_id" in params, params["question"]) for params in asked] == [
+        (False, "What does he like?"), (True, "What does he like?")]
