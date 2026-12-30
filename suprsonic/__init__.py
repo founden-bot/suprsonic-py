@@ -18,6 +18,7 @@ Usage:
 
 from suprsonic._version import __version__ as __version__
 from suprsonic.client import AsyncSuprsonic, Suprsonic, SuprsonicError, SuprsonicResult
+from suprsonic.dropin import FirecrawlApp, GoogleSearch, TavilyClient
 from suprsonic.integrations import (
     SUPRSONIC_DROP_IN_URLS,
     as_agent_framework_tools,
@@ -42,10 +43,13 @@ from suprsonic.integrations import (
 
 __all__ = [
     "AsyncSuprsonic",
+    "FirecrawlApp",
+    "GoogleSearch",
     "SUPRSONIC_DROP_IN_URLS",
     "Suprsonic",
     "SuprsonicError",
     "SuprsonicResult",
+    "TavilyClient",
     "as_agent_framework_tools",
     "as_agno_tools",
     "as_autogen_tools",
