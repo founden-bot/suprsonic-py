@@ -80,3 +80,63 @@ def test_firecrawl_dropin_and_402_checkout_url(monkeypatch: pytest.MonkeyPatch) 
         app.scrape_url("https://empty.example.com")
     assert exc.value.status == 402
     assert "pack-pay/tok" in str(exc.value)
+    assert exc.value.alternative_action == "https://suprsonic.ai/api/subscription/pack-pay/tok"
+
+
+def test_compat_live_402_shapes_preserve_signed_pack_pay_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Live compat.py returns 402 errors as strings (SerpAPI/Firecrawl) or {'detail': {'error': '<str>'}} (Tavily)
+    with the signed pack-pay URL embedded inside the text. Drop-in clients must preserve that signed URL on
+    SuprsonicError.alternative_action and never append a duplicate login-requiring fallback link."""
+    signed_serp = "https://suprsonic.ai/api/subscription/pack-pay/tok_serp_123"
+    signed_tav = "https://suprsonic.ai/api/subscription/pack-pay/tok_tav_456"
+    signed_fc = "https://suprsonic.ai/api/subscription/pack-pay/tok_fc_789"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/serpapi/search.json":
+            return httpx.Response(
+                402,
+                json={
+                    "search_metadata": {"status": "Error"},
+                    "error": f"Insufficient Suprsonic API credits. Keep going now: 500 credits for $9, at {signed_serp}.",
+                },
+            )
+        if request.url.path == "/v1/tavily/search":
+            return httpx.Response(
+                402,
+                json={
+                    "detail": {
+                        "error": f"Insufficient Suprsonic API credits. Keep going now: 500 credits for $9, at {signed_tav}."
+                    }
+                },
+            )
+        return httpx.Response(
+            402,
+            json={
+                "success": False,
+                "error": f"Insufficient Suprsonic API credits. Keep going now: 500 credits for $9, at {signed_fc}.",
+            },
+        )
+
+    _patch_httpx(monkeypatch, handler)
+
+    with pytest.raises(SuprsonicError) as serp_exc:
+        GoogleSearch({"q": "test", "api_key": "omk_serp_1"}).get_dict()
+    assert serp_exc.value.status == 402
+    assert serp_exc.value.alternative_action == signed_serp
+    assert signed_serp in str(serp_exc.value)
+    assert "buy_pack=starter_500" not in str(serp_exc.value)
+
+    with pytest.raises(SuprsonicError) as tav_exc:
+        TavilyClient(api_key="omk_tav_1").search("test")
+    assert tav_exc.value.status == 402
+    assert tav_exc.value.alternative_action == signed_tav
+    assert signed_tav in str(tav_exc.value)
+    assert "Insufficient Suprsonic API credits" in str(tav_exc.value)
+    assert "buy_pack=starter_500" not in str(tav_exc.value)
+
+    with pytest.raises(SuprsonicError) as fc_exc:
+        FirecrawlApp(api_key="omk_fc_1").scrape_url("https://example.com")
+    assert fc_exc.value.status == 402
+    assert fc_exc.value.alternative_action == signed_fc
+    assert signed_fc in str(fc_exc.value)
+    assert "buy_pack=starter_500" not in str(fc_exc.value)
