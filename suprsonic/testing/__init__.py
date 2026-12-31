@@ -17,6 +17,10 @@ _KEY = "simulated"
 Outcome = Literal["done", "video_private", "insufficient_credits"]
 
 
+def _video_fixture() -> dict:
+    return json.loads(files(__package__).joinpath("video-download.json").read_text(encoding="utf-8"))
+
+
 class VideoDownload:
     """One simulated background MP4 download at 720p. Each context gets its own request sequence.
 
@@ -28,7 +32,7 @@ class VideoDownload:
     def __init__(
         self, outcome: Outcome = "done", *, url: str | None = None, idempotency_key: str | None = None,
     ):
-        self._fixture = json.loads(files(__package__).joinpath("video-download.json").read_text(encoding="utf-8"))
+        self._fixture = _video_fixture()
         if outcome not in self._fixture["scenarios"]:
             raise ValueError(f"Unknown simulated video outcome: {outcome}")
         self._steps = self._fixture["scenarios"][outcome]

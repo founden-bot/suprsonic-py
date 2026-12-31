@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import time
 from dataclasses import dataclass
@@ -146,13 +147,21 @@ def _on_its_way(data: dict[str, Any]) -> bool:
     return data.get("status") == "processing" or (data.get("upload") or {}).get("state") == "waiting"
 
 
-def _headers(api_key: str, client_name: str | None) -> dict[str, str]:
+def _headers(api_key: str, client_name: str | None, max_credits: int | None = None,
+             max_cost_usd: float | None = None) -> dict[str, str]:
     """The headers of every request: the key, and who is calling as a User-Agent of product tokens
     (`suprsonic-python/0.3.7`, after the integration that wraps the SDK when it names itself in `client_name`, such as
     `langchain-suprsonic/0.1.2`), so Suprsonic can tell which tool its calls come through."""
+    if max_credits is not None and (type(max_credits) is not int or max_credits < 0):
+        raise ValueError("max_credits must be a non-negative integer")
+    if max_cost_usd is not None and (type(max_cost_usd) not in (int, float)
+                                     or not math.isfinite(max_cost_usd) or max_cost_usd < 0):
+        raise ValueError("max_cost_usd must be a non-negative number")
     agent = f"suprsonic-python/{__version__}"
     name = (client_name or "").strip()
     return {
+        **({"X-Suprsonic-Max-Credits": str(max_credits)} if max_credits is not None else {}),
+        **({"X-Suprsonic-Max-Cost-Usd": str(max_cost_usd)} if max_cost_usd is not None else {}),
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "User-Agent": f"{name} {agent}" if name else agent,
@@ -181,6 +190,8 @@ class Suprsonic(GeneratedSyncMethods):
         client_name: str | None = None,
         raise_on_error: bool = False,
         *,
+        max_credits: int | None = None,
+        max_cost_usd: float | None = None,
         transport: httpx.BaseTransport | None = None,
     ):
         resolved_key = _resolve_api_key(api_key)
@@ -189,7 +200,7 @@ class Suprsonic(GeneratedSyncMethods):
         self._raise_on_error = raise_on_error
         self._http = httpx.Client(
             base_url=self._base_url,
-            headers=_headers(resolved_key, client_name),
+            headers=_headers(resolved_key, client_name, max_credits, max_cost_usd),
             timeout=timeout,
             transport=transport,
         )
@@ -212,6 +223,14 @@ class Suprsonic(GeneratedSyncMethods):
         """Send a plain-English request to POST /v1/agent so Suprsonic routes the capability automatically."""
         headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
         resp = self._http.post("/v1/agent", json={"request": request}, headers=headers)
+        result = _parse_agent_response(resp)
+        if self._raise_on_error:
+            result.raise_for_status()
+        return result
+
+    def validate(self, capability: str, **params: Any) -> SuprsonicResult:
+        """Check a named request and its price without execution. Read data["funding"]["status"] before running."""
+        resp = self._http.post("/v1/agent/validate", json={"capability": capability, "params": params})
         result = _parse_agent_response(resp)
         if self._raise_on_error:
             result.raise_for_status()
@@ -451,6 +470,8 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         client_name: str | None = None,
         raise_on_error: bool = False,
         *,
+        max_credits: int | None = None,
+        max_cost_usd: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
         resolved_key = _resolve_api_key(api_key)
@@ -459,7 +480,7 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         self._raise_on_error = raise_on_error
         self._http = httpx.AsyncClient(
             base_url=self._base_url,
-            headers=_headers(resolved_key, client_name),
+            headers=_headers(resolved_key, client_name, max_credits, max_cost_usd),
             timeout=timeout,
             transport=transport,
         )
@@ -482,6 +503,14 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         """Send a plain-English request to POST /v1/agent so Suprsonic routes the capability automatically."""
         headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
         resp = await self._http.post("/v1/agent", json={"request": request}, headers=headers)
+        result = _parse_agent_response(resp)
+        if self._raise_on_error:
+            result.raise_for_status()
+        return result
+
+    async def validate(self, capability: str, **params: Any) -> SuprsonicResult:
+        """Check a named request and its price without execution. Read data["funding"]["status"] before running."""
+        resp = await self._http.post("/v1/agent/validate", json={"capability": capability, "params": params})
         result = _parse_agent_response(resp)
         if self._raise_on_error:
             result.raise_for_status()

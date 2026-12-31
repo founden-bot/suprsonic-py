@@ -2,6 +2,93 @@
 
 Python SDK for [Suprsonic](https://suprsonic.ai). One API key for Google SERP, Google Maps places and reviews, web scraping, email finding and verification, company enrichment, tech-stack/WHOIS intelligence, screenshots, transcription, and 20+ agent capabilities.
 
+## Test your app over HTTP
+
+Install the SDK and save a two-second test MP4. This exercises the start request, job check and file download on your machine. It works without an account or internet access after installation.
+
+```sh
+python -m pip install --upgrade suprsonic
+python -m suprsonic.testing video --output sample.mp4
+```
+
+**Use your own worker in any language.** Run the server in a separate terminal. Set your test client's base URL to `http://127.0.0.1:8765` and its API key to the literal word `simulated`. The server binds to loopback only. Every response and credit count is simulated. It never fetches the source URL.
+
+```sh
+python -m suprsonic.testing serve --port 8765
+```
+
+For example, save this as `worker.mjs` and run `node worker.mjs` with Node 20 or newer. It uses the same JSON a live background download accepts. Direct clients can also send just the params to `/v1/video/download`.
+
+```js
+import { writeFile } from "node:fs/promises";
+
+async function call(params, startKey) {
+  const response = await fetch("http://127.0.0.1:8765/v1/agent", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer simulated",
+      ...(startKey ? { "Idempotency-Key": startKey } : {}),
+    },
+    body: JSON.stringify({ capability: "video-download", params }),
+  });
+  const reply = await response.json();
+  if (!reply.success) throw new Error(`${response.status} ${reply.error.message}`);
+  return reply.data;
+}
+
+let job = await call({ url: "https://source.invalid/demo", background: true }, "import-1");
+while (job.status === "processing") {
+  await new Promise(resolve => setTimeout(resolve, job.retry_after_seconds * 1000));
+  job = await call({ job_id: job.job_id, background: true });
+}
+const file = await fetch(job.download_url);
+if (!file.ok) throw new Error(`File request failed with HTTP ${file.status}`);
+await writeFile("worker.mp4", new Uint8Array(await file.arrayBuffer()), { flag: "wx" });
+```
+
+Each server holds one background 720p MP4 job. Try these checks with your worker.
+
+- Leave out `background` to see HTTP 400. Send `background: true` on both calls.
+- Retry the start with the same key and JSON. You get the same job ID. Use that ID alone with `background: true` on the next call. Sending the start key again with the changed body returns HTTP 422.
+- Stop with Ctrl+C and restart with `--scenario video_private`. The job check returns HTTP 422 with `video_private`. Ask for a public video.
+- Restart with `--scenario insufficient_credits`. The start returns HTTP 402. Pause the job before polling.
+- Collect a completed file twice. Only the first delivery reports simulated credits used. Never send the API key to a file URL.
+
+For parallel tests use `from suprsonic.testing.server import video_server` and `with video_server("done") as base_url:` to get an isolated port per test. Webhooks, uploads, clips and source access need separate checks.
+
+## Check the same request before spending credits
+
+[Get a key](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=python_sdk&utm_campaign=integration_test) and run `suprsonic login` or set `SUPRSONIC_API_KEY`. Set `VIDEO_URL` to a public video you have permission to download. The check sends its address to Suprsonic, verifies your connection, checks request fields and public DNS, then returns an estimate and balance check. It spends **zero credits**. Only a live run can establish access to the actual media.
+
+```sh
+python -m suprsonic.testing video --check --url "$VIDEO_URL"
+```
+
+Any HTTP client can send the same named request body to `POST https://suprsonic.ai/v1/agent/validate` before `POST /v1/agent`. Use the same key and spending limits. Omit the start key from validation to get a fresh estimate. This check is for new tasks with a named capability. Here is how to spot a typo in Python.
+
+```python
+import os
+from suprsonic import Suprsonic
+
+with Suprsonic(max_credits=3, max_cost_usd=0) as api:
+    source = os.environ["VIDEO_URL"]
+    wrong = api.validate("video-download", url=source, backgrond=True)
+    print(wrong.error)  # Correct backgrond to background
+    checked = api.validate("video-download", url=source, background=True).raise_for_status()
+    print(checked.data["estimate"], checked.data["funding"]["status"])
+```
+
+`covered` means the current balance can cover the estimate. A check reserves nothing. For `budget_limit`, check the key and request limits. For `short`, review the one-time option or reduce the work. For `needs_details`, cost depends on inputs such as media duration. A successful response alone is not approval to spend.
+
+**Run one billable task only when you choose.** This command checks again, requires coverage and limits each request to three credits and zero prepaid dollars. It saves the returned file without overwriting an existing one. Choose a unique start key for each new job and keep that same key when retrying it.
+
+```sh
+python -m suprsonic.testing video --live --url "$VIDEO_URL" --max-credits 3 --start-key import-001 --output first.mp4
+```
+
+A processing response costs zero. A new MP4 costs three credits on first delivery. If the worker exits while processing, keep the printed job ID. Check it with `api.video_download(job_id=job_id, background=True, wait=True)` on the same account with the same limits. The check that delivers the file can spend credits.
+
 ## Test a video integration offline
 
 Run three tests with the real Python SDK and **simulated responses**. No sign-in, API key or credits are needed. After installation the tests run without a network connection.

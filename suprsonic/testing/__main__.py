@@ -1,5 +1,6 @@
 """Run these tests offline with python -m suprsonic.testing, or copy them into your suite."""
 
+import sys
 import unittest
 
 from suprsonic import Suprsonic, SuprsonicError
@@ -40,5 +41,8 @@ class SimulatedVideoTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] and sys.argv[1] in ("serve", "video", "-h", "--help"):
+        from .video import main
+        sys.exit(main(sys.argv[1:]))
     print("SIMULATED video responses. No network, provider calls or credits spent.", flush=True)
     unittest.main(verbosity=2)
