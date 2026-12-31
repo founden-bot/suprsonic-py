@@ -212,12 +212,38 @@ class Suprsonic(GeneratedSyncMethods):
         self.documents = _CapabilityNamespace(self, "documents")
 
     def account(self) -> dict[str, Any]:
-        """Verify the API key and fetch live credits and prepaid USD balance (GET /v1/account, 0 credits)."""
+        """Verify the API key and fetch live credits, billing proof, and prepaid USD balance (GET /v1/account, 0 credits)."""
         resp = self._http.get("/v1/account")
         if resp.status_code >= 400:
             res = _parse_agent_response(resp)
             raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
-        return resp.json()
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
+
+    def usage(self, **params: Any) -> dict[str, Any]:
+        """Read itemized calls, debits, refunds, and live balance for programmatic audit (GET /v1/usage, 0 credits)."""
+        clean = {k: v for k, v in params.items() if v is not None}
+        resp = self._http.get("/v1/usage", params=clean)
+        if resp.status_code >= 400:
+            res = _parse_agent_response(resp)
+            raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
+
+    def reconcile(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Reconcile a recurring job's delivered outputs against authoritative server charges (POST /v1/usage/reconcile, 0 credits)."""
+        resp = self._http.post("/v1/usage/reconcile", json=payload)
+        if resp.status_code >= 400:
+            res = _parse_agent_response(resp)
+            raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
 
     def ask(self, request: str, *, idempotency_key: str | None = None) -> SuprsonicResult:
         """Send a plain-English request to POST /v1/agent so Suprsonic routes the capability automatically."""
@@ -492,12 +518,38 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         self.documents = _AsyncCapabilityNamespace(self, "documents")
 
     async def account(self) -> dict[str, Any]:
-        """Verify the API key and fetch live credits and prepaid USD balance (GET /v1/account, 0 credits)."""
+        """Verify the API key and fetch live credits, billing proof, and prepaid USD balance (GET /v1/account, 0 credits)."""
         resp = await self._http.get("/v1/account")
         if resp.status_code >= 400:
             res = _parse_agent_response(resp)
             raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
-        return resp.json()
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
+
+    async def usage(self, **params: Any) -> dict[str, Any]:
+        """Read itemized calls, debits, refunds, and live balance for programmatic audit (GET /v1/usage, 0 credits)."""
+        clean = {k: v for k, v in params.items() if v is not None}
+        resp = await self._http.get("/v1/usage", params=clean)
+        if resp.status_code >= 400:
+            res = _parse_agent_response(resp)
+            raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
+
+    async def reconcile(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Reconcile a recurring job's delivered outputs against authoritative server charges (POST /v1/usage/reconcile, 0 credits)."""
+        resp = await self._http.post("/v1/usage/reconcile", json=payload)
+        if resp.status_code >= 400:
+            res = _parse_agent_response(resp)
+            raise SuprsonicError(res.error or {"title": f"HTTP {resp.status_code}", "status": resp.status_code}, resp.status_code)
+        body = resp.json()
+        if isinstance(body, dict) and isinstance(body.get("data"), dict):
+            return body["data"]
+        return body
 
     async def ask(self, request: str, *, idempotency_key: str | None = None) -> SuprsonicResult:
         """Send a plain-English request to POST /v1/agent so Suprsonic routes the capability automatically."""

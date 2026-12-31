@@ -5,7 +5,8 @@ keeps it in ``~/.config/suprsonic/key``, readable by you alone. The SDK, the yt-
 tools read it there whenever ``SUPRSONIC_API_KEY`` is not set. A coding agent can run it too: it shows you the link.
 
     suprsonic login      connect (works over SSH and in a container: open the link on any device)
-    suprsonic status     the account behind the key, and what is left on it
+    suprsonic status     the account behind the key, billing proof, and what is left on it
+    suprsonic usage      audit delivered calls vs charges (0 credits)
     suprsonic logout     forget the key on this machine
 """
 
@@ -106,15 +107,91 @@ def _account(key: str) -> dict[str, Any] | None:
     return answer.json().get("data") or {}
 
 
+def _usage(key: str, days: int = 7) -> tuple[dict[str, Any] | None, str | None]:
+    """Itemized usage ledger from GET /v1/usage (0 credits). Returns (data, plan_error)."""
+    answer = httpx.get(
+        f"{BASE_URL}/v1/usage",
+        params={"days": days, "limit": 10},
+        headers={"Authorization": f"Bearer {key}", **AGENT},
+        timeout=30,
+    )
+    if answer.status_code == 401:
+        return None, None
+    if answer.status_code == 403:
+        reason = "Extended API history requires Max."
+        try:
+            body = answer.json()
+            if isinstance(body, dict):
+                err = body.get("error")
+                raw = (err.get("message") or err.get("title")) if isinstance(err, dict) else body.get("detail")
+                if isinstance(raw, str) and raw.strip():
+                    reason = raw.strip()
+        except ValueError:
+            pass
+        return None, reason
+    answer.raise_for_status()
+    body = answer.json()
+    data = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
+    return data, None
+
+
 def _told(account: dict[str, Any]) -> str:
-    said = f"{account.get('email') or 'your account'}: {account.get('credits', 0):,} credits left, {account.get('plan')} plan"
-    return f"{said}. More credits: {BASE_URL}/plans"
+    lines = [
+        f"{account.get('email') or 'your account'}: {account.get('credits', 0):,} credits left, {account.get('plan')} plan"
+    ]
+    wc = account.get("welcome_credits")
+    if isinstance(wc, dict):
+        if wc.get("status") == "confirm_email":
+            email_hint = f" ({wc.get('email')})" if wc.get("email") else ""
+            lines.append(
+                f"Action needed: confirm your email{email_hint} to unlock {wc.get('credits', 25)} free credits: "
+                f"{wc.get('action_url') or f'{BASE_URL}/app/api'}\n"
+                "Need a fresh email? Run: suprsonic resend"
+            )
+        elif wc.get("status") == "held":
+            lines.append(
+                f"Email confirmed. Your {wc.get('credits', 25)} free credits unlock tomorrow (UTC)."
+            )
+    proof = account.get("billing_proof")
+    if isinstance(proof, dict):
+        lines.append(
+            f"Last {proof.get('window_days', 30)}d billing proof: "
+            f"{proof.get('calls_succeeded', 0)} succeeded ({proof.get('credits_charged', 0)} cr), "
+            f"{proof.get('calls_failed', 0)} failed ({proof.get('failed_credits_charged', 0)} cr charged). "
+            "Audit free: suprsonic usage"
+        )
+    if isinstance(wc, dict) and wc.get("status") in ("confirm_email", "held"):
+        return "\n".join(lines)
+    topup_url = account.get("topup_url")
+    if isinstance(topup_url, str) and topup_url:
+        offer = account.get("topup_offer")
+        if isinstance(offer, dict) and offer.get("price_usd") and offer.get("credits"):
+            lines.append(f"Add {offer['credits']:,} prepaid credits (${offer['price_usd']} once, 1-click checkout): {topup_url}")
+        else:
+            lines.append(f"Add prepaid credits (1-click checkout): {topup_url}")
+    else:
+        lines[0] += f". More credits: {BASE_URL}/plans"
+    return "\n".join(lines)
+
+
+def _resend_confirmation(key: str) -> dict[str, Any] | None:
+    answer = httpx.post(f"{BASE_URL}/v1/account/resend-confirmation", headers={"Authorization": f"Bearer {key}", **AGENT}, timeout=30)
+    if answer.status_code != 200:
+        return None
+    body = answer.json()
+    return body["data"] if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
 
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="suprsonic", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("login", "status", "logout"))
+    parser.add_argument("command", choices=("login", "status", "usage", "resend", "logout"))
     parser.add_argument("--name", default="suprsonic", help="the program that will use the key, as your account lists it")
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=7,
+        help="days to audit for `suprsonic usage` (default 7 on all plans; up to 30 on Max)",
+    )
     told = parser.parse_args(arguments)
 
     def say(line: str) -> None:
@@ -137,6 +214,56 @@ def main(arguments: list[str] | None = None) -> int:
                 return 1
             say(_told(account) + f"\nKey: {'SUPRSONIC_API_KEY' if given else key_file()}")
             return 0
+        if told.command == "usage":
+            key = given or saved_key()
+            days = max(1, min(90, int(told.days)))
+            report, plan_err = _usage(key, days=days) if key else (None, None)
+            if plan_err is not None:
+                say(f"{plan_err} Pass --days 7 (included on all plans).")
+                return 1
+            if report is None:
+                say("The key on this machine opens no account. Run: suprsonic login" if key else "Not signed in. Run: suprsonic login")
+                return 1
+            summary = report.get("summary") or {}
+            bal = report.get("balance") or {}
+            total = int(summary.get("calls_total") or summary.get("total_calls") or 0)
+            failed = int(summary.get("calls_failed") or summary.get("failed_calls") or 0)
+            succeeded_raw = summary.get("calls_succeeded")
+            succeeded = int(succeeded_raw) if succeeded_raw is not None else max(total - failed, 0)
+            charged_raw = summary.get("api_calls_credits")
+            if charged_raw is None:
+                charged_raw = summary.get("credits_charged") or summary.get("net_credits_charged") or 0
+            charged = int(charged_raw)
+            usd_charged = float(summary.get("api_calls_usd") or 0.0)
+            failed_charged = int(summary.get("failed_credits_charged") or 0)
+            usd_spent_part = f", ${usd_charged:.4f} USD" if usd_charged > 0 else ""
+            say(f"Usage ledger (last {days}d, 0 credits to check):")
+            say(f"  Succeeded: {succeeded} calls ({charged} credits charged{usd_spent_part})")
+            say(f"  Failed:    {failed} calls ({failed_charged} credits charged, billed only on success)")
+            if isinstance(bal.get("credits"), (int, float)):
+                usd = bal.get("balance_usd")
+                usd_part = f", ${float(usd):.2f} USD balance" if isinstance(usd, (int, float)) and float(usd) > 0 else ""
+                say(f"  Balance:   {int(bal['credits']):,} credits{usd_part}")
+            return 0
+        if told.command == "resend":
+            key = given or saved_key()
+            res = _resend_confirmation(key) if key else None
+            if res is None:
+                say("Could not resend the confirmation email right now. Run: suprsonic status" if key else "Not signed in. Run: suprsonic login")
+                return 1
+            target = f" ({res['email']})" if res.get("email") else ""
+            outcome = res.get("result")
+            if outcome == "sent":
+                say(f"Confirmation link sent to your email{target}. Open it to unlock {res.get('credits', 25)} free credits.")
+                return 0
+            if outcome == "too_soon":
+                say(f"A confirmation link was sent a few minutes ago{target}. Check your inbox and spam folder.")
+                return 0
+            if outcome == "not_needed":
+                say("No email confirmation is pending on this account. Run: suprsonic status")
+                return 0
+            say(f"The confirmation link could not be sent right now. Open {BASE_URL}/app/api to try again.")
+            return 1
         key = sign_in(told.name, say)
         place = save_key(key)
         say(f"\nSigned in. {_told(_account(key) or {})}\nThe key is in {place}: Suprsonic's tools read it there.")

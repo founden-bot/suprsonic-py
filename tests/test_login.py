@@ -84,3 +84,101 @@ def test_the_command_signs_in_tells_what_is_left_and_signs_out(monkeypatch, caps
     assert "a@b.test: 25 credits left" in capsys.readouterr().out
     assert login.main(["logout"]) == 0
     assert login.saved_key() == ""
+
+
+def test_status_shows_welcome_confirmation_billing_proof_and_usage_command(monkeypatch, capsys):
+    login.save_key("omk_saved")
+
+    def fake_get(url, *_, **__):
+        if url.endswith("/v1/account"):
+            return httpx.Response(
+                200,
+                content=json.dumps({
+                    "success": True,
+                    "data": {
+                        "email": "dev@b.test",
+                        "credits": 4,
+                        "plan": "Free",
+                        "billing_proof": {
+                            "window_days": 30,
+                            "calls_succeeded": 12,
+                            "calls_failed": 3,
+                            "credits_charged": 21,
+                            "failed_credits_charged": 0,
+                        },
+                        "topup_url": "https://suprsonic.ai/api/subscription/pack-pay/tok",
+                        "topup_offer": {"price_usd": 9, "credits": 500},
+                    },
+                }),
+                request=httpx.Request("GET", url),
+            )
+        return httpx.Response(
+            200,
+            content=json.dumps({
+                "success": True,
+                "data": {
+                    "summary": {"calls_total": 15, "calls_failed": 3, "api_calls_credits": 21, "api_calls_usd": 0.0, "failed_credits_charged": 0},
+                    "balance": {"credits": 4, "balance_usd": 0.0},
+                },
+            }),
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(login.httpx, "get", fake_get)
+    assert login.main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert "12 succeeded (21 cr), 3 failed (0 cr charged)" in out
+    assert "pack-pay/tok" in out
+
+    seen_params = []
+
+    def fake_get_usage(url, *_, params=None, **__):
+        seen_params.append((url, params))
+        return fake_get(url)
+
+    monkeypatch.setattr(login.httpx, "get", fake_get_usage)
+    assert login.main(["usage"]) == 0
+    assert seen_params[-1][1] == {"days": 7, "limit": 10}
+    usage_out = capsys.readouterr().out
+    assert "Usage ledger (last 7d, 0 credits to check):" in usage_out
+    assert "Succeeded: 12 calls (21 credits charged)" in usage_out
+    assert "Failed:    3 calls (0 credits charged" in usage_out
+
+    monkeypatch.setattr(
+        login.httpx,
+        "get",
+        lambda url, *_, **__: httpx.Response(
+            403,
+            content=json.dumps({"success": False, "error": {"status": 403, "message": "Upgrade to Max to use extended API history."}}),
+            request=httpx.Request("GET", url),
+        ),
+    )
+    assert login.main(["usage", "--days", "30"]) == 1
+    assert "Upgrade to Max to use extended API history. Pass --days 7 (included on all plans)." in capsys.readouterr().out
+
+    monkeypatch.setattr(login.httpx, "get", lambda url, *_, **__: httpx.Response(
+        200,
+        content=json.dumps({
+            "success": True,
+            "data": {
+                "email": "pending@b.test",
+                "credits": 0,
+                "plan": "Free",
+                "welcome_credits": {"status": "confirm_email", "credits": 25, "email": "pending@b.test", "action_url": "https://suprsonic.ai/app/api"},
+            },
+        }),
+        request=httpx.Request("GET", url),
+    ))
+    assert login.main(["status"]) == 0
+    pending_out = capsys.readouterr().out
+    assert "confirm your email (pending@b.test) to unlock 25 free credits" in pending_out
+    assert "suprsonic resend" in pending_out
+    assert "/plans" not in pending_out
+
+    monkeypatch.setattr(login.httpx, "post", lambda url, *_, **__: httpx.Response(
+        200,
+        content=json.dumps({"success": True, "data": {"result": "sent", "email": "pending@b.test", "credits": 25}}),
+        request=httpx.Request("POST", url),
+    ))
+    assert login.main(["resend"]) == 0
+    assert "Confirmation link sent to your email (pending@b.test)" in capsys.readouterr().out

@@ -269,3 +269,48 @@ def test_a_question_about_a_video_waits_until_it_is_answered() -> None:
     assert result.data and result.data["answer"].startswith("He likes") and result.credits_used == 5
     assert [("source_job_id" in params, params["question"]) for params in asked] == [
         (False, "What does he like?"), (True, "What does he like?")]
+
+
+def test_account_unwraps_live_envelope_and_usage_reconcile_helpers() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/account":
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "data": {
+                        "email": "live@example.com",
+                        "plan": "Free",
+                        "credits": 5,
+                        "balance_usd": 0.0,
+                        "billing_proof": {"calls_succeeded": 4, "calls_failed": 3, "credits_charged": 20, "failed_credits_charged": 0},
+                        "topup_url": "https://suprsonic.ai/api/subscription/pack-pay/signed",
+                    },
+                    "credits_used": 0,
+                },
+            )
+        if request.url.path == "/v1/usage":
+            return httpx.Response(
+                200,
+                json={"success": True, "data": {"summary": {"calls_succeeded": 4, "calls_failed": 3, "failed_credits_charged": 0}}, "credits_used": 0},
+            )
+        if request.url.path == "/v1/usage/reconcile":
+            return httpx.Response(
+                200,
+                json={"success": True, "data": {"matched": True, "unbilled_failures": 3}, "credits_used": 0},
+            )
+        return httpx.Response(404)
+
+    client = Suprsonic("omk_test_key", transport=httpx.MockTransport(handler))
+    acct = client.account()
+    assert acct["email"] == "live@example.com"
+    assert acct["credits"] == 5
+    assert acct["billing_proof"]["failed_credits_charged"] == 0
+    assert acct["topup_url"].endswith("/signed")
+
+    usage = client.usage(days=14)
+    assert usage["summary"]["failed_credits_charged"] == 0
+
+    rec = client.reconcile({"delivered": []})
+    assert rec["matched"] is True
+    client.close()
