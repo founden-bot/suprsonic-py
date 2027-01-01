@@ -130,6 +130,10 @@ def test_video_download_polling_and_google_maps_helpers() -> None:
 
     watch = client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", start_seconds=30, end_seconds=90, frames=12)
     assert watch.success is True
+    assert "included_only" not in calls[-1]["params"]
+    client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", start_seconds=30, end_seconds=90,
+                       frame_times=[31.2], included_only=True)
+    assert calls[-1]["params"]["included_only"] is True and calls[-1]["params"]["frame_times"] == [31.2]
     assert any(
         c["capability"] == "video-watch"
         and c["params"].get("start_seconds") == 30
@@ -203,8 +207,10 @@ async def test_async_video_download_polling() -> None:
 
         caps = await client.video_info("https://www.tiktok.com/@nasa/video/7722259756647288077", captions="original", caption_times=True)
         assert caps.success is True
-        watch = await client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", end_seconds=60)
+        watch = await client.video_watch("https://www.youtube.com/watch?v=jNQXAC9IVRw", end_seconds=60,
+                                         frame_times=[5.25], included_only=True)
         assert watch.success is True
+        assert requests[-1]["included_only"] is True and requests[-1]["frame_times"] == [5.25]
 
 
 def test_make_tool_functions_includes_video_and_subtitle_tools() -> None:
@@ -237,7 +243,9 @@ def test_make_tool_functions_includes_video_and_subtitle_tools() -> None:
     dl_out = json.loads(tools["suprsonic_video_download"]("https://www.instagram.com/reel/abc/", format="mp4", quality="720"))
     assert dl_out["download_url"] == "https://cdn.example/reel.mp4"
 
-    watch_out = json.loads(tools["suprsonic_video_watch"]("https://www.youtube.com/watch?v=jNQXAC9IVRw", end_seconds=60))
+    watch_out = json.loads(tools["suprsonic_video_watch"]("https://www.youtube.com/watch?v=jNQXAC9IVRw",
+                                                        end_seconds=60, included_only=True, frame_times=[17]))
+    assert seen[-1]["params"]["included_only"] is True and seen[-1]["params"]["frame_times"] == [17]
     assert watch_out["transcript"] == "Hello"
 
     info_out = json.loads(tools["suprsonic_video_info"]("https://www.youtube.com/watch?v=jNQXAC9IVRw", captions="original"))
@@ -314,3 +322,22 @@ def test_account_unwraps_live_envelope_and_usage_reconcile_helpers() -> None:
     rec = client.reconcile({"delivered": []})
     assert rec["matched"] is True
     client.close()
+
+
+@pytest.mark.asyncio
+async def test_topup_uses_same_terms_and_error_for_sync_and_async_clients() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.url.path == "/v1/account/topup"
+        assert request.url.params["source"] == "job"
+        if request.url.params["pack"] == "dev":
+            return httpx.Response(200, json={"success": True, "data": {"selected_offer": {"id": "dev_29"}}})
+        return httpx.Response(422, json={"detail": "Offer unavailable"})
+
+    with Suprsonic("omk_test", transport=httpx.MockTransport(respond)) as client:
+        assert client.topup("dev", source="job") == {"selected_offer": {"id": "dev_29"}}
+        with pytest.raises(SuprsonicError, match="Offer unavailable"):
+            client.topup("trial", source="job")
+    async with AsyncSuprsonic("omk_test", transport=httpx.MockTransport(respond)) as async_client:
+        assert await async_client.topup("dev", source="job") == {"selected_offer": {"id": "dev_29"}}
+        with pytest.raises(SuprsonicError, match="Offer unavailable"):
+            await async_client.topup("trial", source="job")

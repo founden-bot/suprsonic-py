@@ -182,6 +182,10 @@ it there. It works over SSH, in a container, and for a coding agent, which shows
 `uvx suprsonic login` does the same. You can also [make a key by hand](https://suprsonic.ai/get-api-key?utm_source=pypi&utm_medium=readme&utm_campaign=python_sdk)
 and set `SUPRSONIC_API_KEY`, which goes before the saved one.
 
+## Add credits to the same account
+
+Run `uvx suprsonic topup` to see the recommended pack, or `uvx suprsonic topup dev --open` to review the Developer pack in Stripe. The command costs no credits. Keep the link private. You confirm payment in Stripe and continue with the same API key. In Python, use `client.topup("dev")` or `await client.topup("dev")` with the async client.
+
 ## Usage
 
 ```python

@@ -210,6 +210,8 @@ def make_tool_functions(
         start_seconds: float | None = None,
         end_seconds: float | None = None,
         frames: int | None = None,
+        frame_times: list[float] | None = None,
+        included_only: bool | None = None,
     ) -> str:
         """Watch a video from its URL: returns time-stamped frame descriptions, frame sheets, and transcript.
 
@@ -218,9 +220,12 @@ def make_tool_functions(
             start_seconds: Optional start time in seconds (one call covers up to 10 minutes).
             end_seconds: Optional end time in seconds.
             frames: Optional number of frames to sample.
+            frame_times: Specific moments in seconds, instead of evenly spaced frames.
+            included_only: Refuse a new charge. See follow_up in the previous answer for coverage.
         """
         return _format_result(
-            sdk.video_watch(url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames)
+            sdk.video_watch(url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames,
+                            frame_times=frame_times, included_only=included_only)
         )
 
     def suprsonic_video_info(

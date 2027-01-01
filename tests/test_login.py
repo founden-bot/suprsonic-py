@@ -182,3 +182,84 @@ def test_status_shows_welcome_confirmation_billing_proof_and_usage_command(monke
     ))
     assert login.main(["resend"]) == 0
     assert "Confirmation link sent to your email (pending@b.test)" in capsys.readouterr().out
+
+
+def test_topup_prints_only_selected_checkout_link(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("SUPRSONIC_API_KEY", raising=False)
+    login.save_key("omk_topup_py")
+    seen_urls: list[str] = []
+
+    def fake_get(self, url, *_, **kwargs):
+        seen_urls.append(f"{url}?{kwargs.get('params')}")
+        return httpx.Response(
+            200,
+            content=json.dumps({
+                "success": True,
+                "data": {
+                    "plan": "Free",
+                    "credits": 18,
+                    "recommended": "starter_500",
+                    "checkout_url": "https://suprsonic.ai/api/subscription/pack-pay/signed-py",
+                    "selected_offer": {
+                        "id": "starter_500",
+                        "alias": "starter",
+                        "kind": "credit_pack",
+                        "name": "Suprsonic Starter Pack",
+                        "credits": 500,
+                        "price_usd": 9,
+                        "url": "https://suprsonic.ai/api/subscription/pack-pay/signed-py",
+                    },
+                    "offers": [
+                        {
+                            "id": "starter_500",
+                            "alias": "starter",
+                            "kind": "credit_pack",
+                            "name": "Suprsonic Starter Pack",
+                            "credits": 500,
+                            "price_usd": 9,
+                            "url": "https://suprsonic.ai/api/subscription/pack-pay/signed-py",
+                        },
+                        {
+                            "id": "dev_29",
+                            "alias": "dev",
+                            "kind": "credit_pack",
+                            "name": "Suprsonic Developer Pack",
+                            "credits": 2500,
+                            "price_usd": 29,
+                            "url": "https://suprsonic.ai/api/subscription/pack-pay/signed-dev",
+                        },
+                    ],
+                },
+            }),
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    assert login.main(["topup", "starter"]) == 0
+    out = capsys.readouterr().out
+    assert "pack-pay/signed-py" in out
+    assert "pack-pay/signed-dev" not in out
+    assert "$9 once" in out
+    assert "'pack': 'starter'" in seen_urls[0]
+
+
+def test_topup_shows_renewal_before_opening_only_a_complete_offer(monkeypatch, capsys):
+    import webbrowser
+    monkeypatch.setenv("SUPRSONIC_API_KEY", "omk_test")
+    opened = []
+    url = "https://suprsonic.ai/api/subscription/plan-pay/test"
+    offer = {"kind": "trial", "name": "7-day trial", "price_usd": 0, "credits": 300,
+             "then_usd_per_month": 32, "card_required": True, "url": url}
+    data = {"selected_offer": offer, "checkout_url": url}
+    monkeypatch.setattr(webbrowser, "open", lambda link: opened.append(link) or True)
+    monkeypatch.setattr(httpx.Client, "get", lambda *args, **kwargs: httpx.Response(200, json={"success": True, "data": data}))
+    assert login.main(["topup", "--open", "trial"]) == 0
+    assert "card required, then $32/month unless canceled" in capsys.readouterr().out
+    data["checkout_url"] = "https://suprsonic.ai/api/subscription/pack-pay/wrong"
+    assert login.main(["topup", "trial", "--open"]) == 1
+    data["checkout_url"] = url
+    del offer["then_usd_per_month"]
+    assert login.main(["topup", "trial", "--open"]) == 1
+    assert opened == [url]
+    assert url not in capsys.readouterr().out

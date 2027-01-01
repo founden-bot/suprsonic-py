@@ -6,6 +6,7 @@ tools read it there whenever ``SUPRSONIC_API_KEY`` is not set. A coding agent ca
 
     suprsonic login      connect (works over SSH and in a container: open the link on any device)
     suprsonic status     the account behind the key, billing proof, and what is left on it
+    suprsonic topup dev  review the Developer pack and get a private checkout link
     suprsonic usage      audit delivered calls vs charges (0 credits)
     suprsonic logout     forget the key on this machine
 """
@@ -174,6 +175,56 @@ def _told(account: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _checkout_terms(offer: dict[str, Any]) -> str | None:
+    price, credits = offer.get("price_usd"), offer.get("credits")
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or price < 0:
+        return None
+    if offer.get("kind") == "trial":
+        renewal = offer.get("then_usd_per_month")
+        if type(renewal) not in (int, float) or type(credits) is not int or type(offer.get("card_required")) is not bool:
+            return None
+        card = "card required, " if offer["card_required"] else ""
+        return f"{credits:,} credits, ${price:g} today, {card}then ${renewal:g}/month unless canceled"
+    if offer.get("recurring") or not price:
+        return None
+    months = offer.get("valid_months")
+    expiry = f", valid for {months} months" if months else ""
+    if offer.get("kind") == "volume_balance":
+        return f"${price:g} once, prepaid balance{expiry}"
+    if offer.get("kind") == "credit_pack" and type(credits) is int:
+        return f"{credits:,} credits, ${price:g} once{expiry}"
+    return None
+
+
+def _topup(key: str, pack: str | None, launch: bool, say: Callable[[str], None]) -> int:
+    from suprsonic.client import Suprsonic, SuprsonicError
+
+    try:
+        with Suprsonic(api_key=key) as client:
+            data = client.topup(pack, source="cli-topup")
+    except SuprsonicError as exc:
+        say("API key was refused. Run suprsonic login." if exc.status == 401 else exc.detail)
+        return 1
+    selected = data.get("selected_offer")
+    url = data.get("checkout_url")
+    terms = _checkout_terms(selected) if isinstance(selected, dict) else None
+    if (not terms or not isinstance(selected, dict) or not selected.get("name") or not isinstance(url, str)
+            or url != selected.get("url") or not url.startswith(f"{BASE_URL}/api/subscription/")):
+        say(f"Could not load checkout terms. Visit {BASE_URL}/plans.")
+        return 1
+    if isinstance(data.get("credits"), (float, int)):
+        say(f"Balance: {data['credits']:,} credits")
+    if isinstance(data.get("balance_usd"), (float, int)):
+        say(f"Prepaid balance: ${data['balance_usd']:g}")
+    say(f"{selected['name']} ({terms})")
+    say(f"Private Stripe checkout link for this account. Review before confirming payment.\n  {url}")
+    if launch:
+        import webbrowser
+        if not webbrowser.open(url):
+            say("Could not launch a browser. Open the link above.")
+    return 0
+
+
 def _resend_confirmation(key: str) -> dict[str, Any] | None:
     answer = httpx.post(f"{BASE_URL}/v1/account/resend-confirmation", headers={"Authorization": f"Bearer {key}", **AGENT}, timeout=30)
     if answer.status_code != 200:
@@ -183,16 +234,22 @@ def _resend_confirmation(key: str) -> dict[str, Any] | None:
 
 
 def main(arguments: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="suprsonic", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("login", "status", "usage", "resend", "logout"))
+    parser = argparse.ArgumentParser(prog="suprsonic", allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=("login", "status", "topup", "usage", "resend", "logout"))
+    parser.add_argument("pack", nargs="?", default=None, help="optional pack alias for `suprsonic topup` (starter, dev, pro, growth, annual, balance, trial)")
     parser.add_argument("--name", default="suprsonic", help="the program that will use the key, as your account lists it")
+    parser.add_argument("--open", action="store_true", help="review the Stripe checkout link in your browser (`suprsonic topup`)")
     parser.add_argument(
         "--days",
         type=int,
         default=7,
         help="days to audit for `suprsonic usage` (default 7 on all plans; up to 30 on Max)",
     )
-    told = parser.parse_args(arguments)
+    told = parser.parse_intermixed_args(arguments)
+    if told.command != "topup" and (told.pack is not None or told.open):
+        parser.error("A pack and --open only apply to topup.")
+    if told.pack is not None and not told.pack.strip():
+        parser.error("Supply a pack name or omit it for the recommended offer.")
 
     def say(line: str) -> None:
         print(line, flush=True)
@@ -214,6 +271,12 @@ def main(arguments: list[str] | None = None) -> int:
                 return 1
             say(_told(account) + f"\nKey: {'SUPRSONIC_API_KEY' if given else key_file()}")
             return 0
+        if told.command == "topup":
+            key = given or saved_key()
+            if not key:
+                say("Not signed in. Run: suprsonic login")
+                return 1
+            return _topup(key, told.pack, told.open, say)
         if told.command == "usage":
             key = given or saved_key()
             days = max(1, min(90, int(told.days)))

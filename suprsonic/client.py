@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 
 # Auto-generated convenience methods from unified-apis.json
-from suprsonic._generated import GeneratedSyncMethods, GeneratedAsyncMethods
+from suprsonic._generated import GeneratedSyncMethods, GeneratedAsyncMethods, _given
 from suprsonic._version import __version__
 from suprsonic.login import saved_key
 
@@ -137,6 +137,27 @@ class _CapabilityNamespace:
         return self.find(**params)
 
 
+def _topup_params(pack: str | None, source: str | None) -> dict[str, str]:
+    return {k: v for k, v in (("pack", pack), ("source", source)) if v}
+
+
+def _topup_response(resp: httpx.Response) -> dict[str, Any]:
+    if resp.status_code >= 400:
+        result = _parse_agent_response(resp)
+        raise SuprsonicError(result.error or {"title": f"HTTP {resp.status_code}"}, resp.status_code)
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    if isinstance(body, dict):
+        if body.get("success") is False:
+            raise SuprsonicError(body.get("error") or {"title": "Checkout unavailable"})
+        data = body.get("data", body)
+        if isinstance(data, dict):
+            return data
+    raise SuprsonicError({"title": "Invalid checkout response"}, 502)
+
+
 def _job_check(job_id: str, background: bool) -> dict[str, Any]:
     """Only the job and the wait preference carry over from a start to a check."""
     return {"job_id": job_id, "background": True} if background else {"job_id": job_id}
@@ -222,6 +243,11 @@ class Suprsonic(GeneratedSyncMethods):
             return body["data"]
         return body
 
+    def topup(self, pack: str | None = None, *, source: str | None = None) -> dict[str, Any]:
+        """Get private checkout links and terms for this account without spending credits or paying."""
+        resp = self._http.get("/v1/account/topup", params=_topup_params(pack, source))
+        return _topup_response(resp)
+
     def usage(self, **params: Any) -> dict[str, Any]:
         """Read itemized calls, debits, refunds, and live balance for programmatic audit (GET /v1/usage, 0 credits)."""
         clean = {k: v for k, v in params.items() if v is not None}
@@ -304,11 +330,13 @@ class Suprsonic(GeneratedSyncMethods):
         self,
         url: str,
         *,
-        start_seconds: int = 0,
+        start_seconds: float | None = 0,
         end_seconds: float | None = None,
-        frames: int = 24,
+        frames: int | None = 24,
         language: str | None = None,
         question: str | None = None,
+        frame_times: list[float] | None = None,
+        included_only: bool | None = None,
         wait: bool = False,
         max_wait: float = 300.0,
         idempotency_key: str | None = None,
@@ -316,16 +344,15 @@ class Suprsonic(GeneratedSyncMethods):
         """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch).
 
         A `question` about it is answered in data["answer"], with the times it rests on in data["moments"].
+        Use frame_times for individual stills. With included_only=True, a request outside the paid part
+        or its remaining allowance fails without charging. See data["follow_up"] for the current limits.
         A long video answers status='processing' first, at 0 credits: wait=True asks again until it is watched
         or max_wait seconds have gone.
         """
-        params: dict[str, Any] = {"url": url, "start_seconds": start_seconds, "frames": frames}
-        if end_seconds is not None:
-            params["end_seconds"] = end_seconds
-        if language is not None:
-            params["language"] = language
-        if question is not None:
-            params["question"] = question
+        params = _given(
+            url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language,
+            question=question, frame_times=frame_times, included_only=included_only,
+        )
         result = self.run("video-watch", idempotency_key=idempotency_key, **params)
         deadline = time.monotonic() + max_wait
         while wait and result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":
@@ -528,6 +555,11 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
             return body["data"]
         return body
 
+    async def topup(self, pack: str | None = None, *, source: str | None = None) -> dict[str, Any]:
+        """Get private checkout links and terms for this account without spending credits or paying."""
+        resp = await self._http.get("/v1/account/topup", params=_topup_params(pack, source))
+        return _topup_response(resp)
+
     async def usage(self, **params: Any) -> dict[str, Any]:
         """Read itemized calls, debits, refunds, and live balance for programmatic audit (GET /v1/usage, 0 credits)."""
         clean = {k: v for k, v in params.items() if v is not None}
@@ -610,11 +642,13 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         self,
         url: str,
         *,
-        start_seconds: int = 0,
+        start_seconds: float | None = 0,
         end_seconds: float | None = None,
-        frames: int = 24,
+        frames: int | None = 24,
         language: str | None = None,
         question: str | None = None,
+        frame_times: list[float] | None = None,
+        included_only: bool | None = None,
         wait: bool = False,
         max_wait: float = 300.0,
         idempotency_key: str | None = None,
@@ -622,16 +656,15 @@ class AsyncSuprsonic(GeneratedAsyncMethods):
         """Watch a video from its link: time-stamped frames and transcript (POST /v1/video/watch).
 
         A `question` about it is answered in data["answer"], with the times it rests on in data["moments"].
+        Use frame_times for individual stills. With included_only=True, a request outside the paid part
+        or its remaining allowance fails without charging. See data["follow_up"] for the current limits.
         A long video answers status='processing' first, at 0 credits: wait=True asks again until it is watched
         or max_wait seconds have gone.
         """
-        params: dict[str, Any] = {"url": url, "start_seconds": start_seconds, "frames": frames}
-        if end_seconds is not None:
-            params["end_seconds"] = end_seconds
-        if language is not None:
-            params["language"] = language
-        if question is not None:
-            params["question"] = question
+        params = _given(
+            url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language,
+            question=question, frame_times=frame_times, included_only=included_only,
+        )
         result = await self.run("video-watch", idempotency_key=idempotency_key, **params)
         deadline = time.monotonic() + max_wait
         while wait and result.success and isinstance(result.data, dict) and result.data.get("status") == "processing":

@@ -7,7 +7,7 @@ include = ["/suprsonic/**/*.py", "/suprsonic/testing/*.json", "/suprsonic/testin
 
 [project]
 name = "suprsonic"
-version = "0.3.32"
+version = "0.3.33"
 description = "Suprsonic Python SDK: Video Download API with a local HTTP test server and free request validation, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
 readme = "README.md"
 license = {text = "MIT"}

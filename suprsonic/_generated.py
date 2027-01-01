@@ -118,9 +118,9 @@ class GeneratedSyncMethods:
         """Download video from any URL and return a temporary download link."""
         return self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url, upload_url=upload_url, upload_headers=upload_headers, background=background), **kwargs)  # type: ignore[attr-defined]
 
-    def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, question: str | None = None, source_job_id: str | None = None, frame_times: list[float] | None = None, **kwargs: Any) -> SuprsonicResult:
+    def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, question: str | None = None, source_job_id: str | None = None, frame_times: list[float] | None = None, included_only: bool | None = None, **kwargs: Any) -> SuprsonicResult:
         """Watch a video from its link and answer a question about it: time-stamped pictures of what is shown and a time-stamped transcript of what is said."""
-        return self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, question=question, source_job_id=source_job_id, frame_times=frame_times), **kwargs)  # type: ignore[attr-defined]
+        return self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, question=question, source_job_id=source_job_id, frame_times=frame_times, included_only=included_only), **kwargs)  # type: ignore[attr-defined]
 
     def adBreakdown(self, url: str, frames: int = 24, language: str | None = None, context: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Break down a TikTok, Instagram Reels, YouTube or Facebook video ad into its hook, script, transcript, pacing and scene-by-scene storyboard."""
@@ -234,9 +234,9 @@ class GeneratedAsyncMethods:
         """Download video from any URL and return a temporary download link."""
         return await self.run("video-download", **_given(url=url, job_id=job_id, quality=quality, format=format, start_seconds=start_seconds, end_seconds=end_seconds, webhook_url=webhook_url, upload_url=upload_url, upload_headers=upload_headers, background=background), **kwargs)  # type: ignore[attr-defined]
 
-    async def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, question: str | None = None, source_job_id: str | None = None, frame_times: list[float] | None = None, **kwargs: Any) -> SuprsonicResult:
+    async def videoWatch(self, url: str, start_seconds: int = 0, end_seconds: float | None = None, frames: int = 24, language: str | None = None, question: str | None = None, source_job_id: str | None = None, frame_times: list[float] | None = None, included_only: bool | None = None, **kwargs: Any) -> SuprsonicResult:
         """Watch a video from its link and answer a question about it: time-stamped pictures of what is shown and a time-stamped transcript of what is said."""
-        return await self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, question=question, source_job_id=source_job_id, frame_times=frame_times), **kwargs)  # type: ignore[attr-defined]
+        return await self.run("video-watch", **_given(url=url, start_seconds=start_seconds, end_seconds=end_seconds, frames=frames, language=language, question=question, source_job_id=source_job_id, frame_times=frame_times, included_only=included_only), **kwargs)  # type: ignore[attr-defined]
 
     async def adBreakdown(self, url: str, frames: int = 24, language: str | None = None, context: str | None = None, **kwargs: Any) -> SuprsonicResult:
         """Break down a TikTok, Instagram Reels, YouTube or Facebook video ad into its hook, script, transcript, pacing and scene-by-scene storyboard."""
