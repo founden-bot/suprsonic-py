@@ -184,6 +184,12 @@ pip install suprsonic
 suprsonic login
 ```
 
+Or install via **Conda / Mamba** ([Anaconda.org](https://anaconda.org/suprsonic/suprsonic)):
+
+```bash
+conda install -c suprsonic suprsonic
+```
+
 `suprsonic login` shows one link. Open it on any device, sign in or make an account (25 free credits, no card) and allow it: the key
 is then saved on this machine, and the SDK, the [yt-dlp plugin](https://pypi.org/project/yt-dlp-suprsonic/) and our other tools find
 it there. It works over SSH, in a container, and for a coding agent, which shows you the link. Nothing installed yet?
