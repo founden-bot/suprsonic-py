@@ -7,8 +7,8 @@ include = ["/suprsonic/**/*.py", "/suprsonic/testing/*.json", "/suprsonic/testin
 
 [project]
 name = "suprsonic"
-version = "0.3.33"
-description = "Suprsonic Python SDK: Video Download API with a local HTTP test server and free request validation, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
+version = "0.3.34"
+description = "Suprsonic Python SDK: Unified AI Agent API (29 tools on 1 key: Google Search, Anti-Bot Scrape, Video Download/Transcripts, Voice/TTS, Enrichment & 5 Hosted MCP Servers for Claude, Perplexity Sonar, and Gemini), Video Download API with a local HTTP test server and free request validation, Google SERP/Maps/Reviews, web scraping, email finder & verification, company & tech-stack intel, transcription, SRT subtitles, TTS, AI images, 9 drop-in APIs, and 15 AI-agent framework adapters."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

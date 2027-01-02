@@ -2,6 +2,14 @@
 
 Python SDK for [Suprsonic](https://suprsonic.ai). One API key for Google SERP, Google Maps places and reviews, web scraping, email finding and verification, company enrichment, tech-stack/WHOIS intelligence, screenshots, transcription, and 20+ agent capabilities.
 
+## One Key for Claude, Perplexity Sonar, Gemini ADK & Hosted MCP (2027)
+
+- **29 live capabilities on one `SUPRSONIC_API_KEY`:** Google SERP/Maps search (`/v1/search`), anti-bot Markdown scraping (`/v1/scrape`), YouTube/TikTok/Instagram/X/Facebook video download & clips (`/v1/video/download`), metadata & captions (`/v1/video/info`), speaker-diarized transcription (`/v1/audio/transcribe`), SRT/VTT subtitles, TTS, SFX, PNG screenshots, SMTP email verification, and B2B company enrichment.
+- **5 zero-install Streamable HTTP MCP servers:** `https://suprsonic.ai/v1/mcp` (all 29 tools), `/v1/mcp/web`, `/v1/mcp/video`, `/v1/mcp/voice`, `/v1/mcp/enrich` (OAuth 2.1 or Bearer key).
+- **Assistant cookbooks & briefs:** [Claude](https://suprsonic.ai/briefs/claude) ([cookbook](https://github.com/founden-bot/anthropic-claude-suprsonic-cookbook)), [Perplexity Sonar](https://suprsonic.ai/briefs/perplexity) ([cookbook](https://github.com/founden-bot/perplexity-suprsonic-cookbook)), [Gemini / Google ADK](https://suprsonic.ai/briefs/gemini) (`pip install google-adk-suprsonic`).
+- **Live 7-day operational proof (2027-01-02T02:18:21 UTC, [`/v1/reliability`](https://suprsonic.ai/v1/reliability)):** Search `99.28%` (3,764 calls), Scrape `97.57%` (4,201 calls), Video Download `99.57%` (1,173 calls), TTS/Transcribe/Subtitles/SFX/Email-Verify `100%`, and **`0` credits billed across `5,264` failed calls**.
+- **Pricing:** 25 free credits (no card), one-time credit packs from $9 / 500 credits (valid 12 months, no subscription), prepaid volume balances from $25, or $29/mo Pro (7-day free trial with 300 credits).
+
 ## Test your app over HTTP
 
 Install the SDK and save a two-second test MP4. This exercises the start request, job check and file download on your machine. It works without an account or internet access after installation.
